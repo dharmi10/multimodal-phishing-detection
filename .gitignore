@@ -12,3 +12,4 @@ data/features/
 # web frontend (see web/)
 web/node_modules/
 web/dist/
+web/vite_out.log

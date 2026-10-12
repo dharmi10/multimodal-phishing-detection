@@ -1,16 +1,184 @@
 # Smishing Detection
 
-A four-stage SMS phishing ("smishing") detector: a text model, a URL model and
-a sender-reputation lookup, combined by a learned fusion layer that also
-explains its verdict.
-
-Reproduction of *Enhancing Mobile Security through Robust Smishing Detection*
-(Piyumal & Perera, 2026), with documented deviations — see
-[Deviations from the paper](#deviations-from-the-paper).
+A four-layer system for catching SMS phishing ("smishing") attacks — text, links, sender identity, and images — fused into a single verdict that shows exactly how it was reached.
 
 ---
 
-## Quick start
+## What it does
+
+A message rarely attacks on just one front: it has wording designed to create urgency, a link designed to steal credentials, a sender header designed to look like a bank, and sometimes a screenshot instead of plain text to dodge text filters altogether. This project scores each of those independently and then combines them, rather than training one model to do everything at once:
+
+- **Layer 1 — text model.** A TF-IDF + SVM classifier scores the message body for phishing wording.
+- **Layer 2 — URL model.** Every link in the message is scored on its lexical shape *and* a live fetch of the page it points to, then the worst one wins.
+- **Layer 3 — sender reputation.** The sender header is checked against a 23,000+ entry registry and, if unregistered, checked for impersonation of a protected brand (`YES8NK` vs. `YESBNK`) or a structurally impossible shape (a 10-digit number as a sender ID).
+- **Layer 4 — image decoder.** Screenshots and QR codes are decoded; whatever they contain — text, a link, a sender header sitting at the top of the screenshot — is routed back into layers 1–3 rather than scored on its own.
+- **Fusion.** A logistic regression combines the three *scores* (layer 4 contributes no score of its own) into one verdict, and reports the exact arithmetic behind it: which layer moved the decision, by how much, and what the score would have been without it.
+
+A layer that has nothing to say — no link, an unregistered sender, text that cleans down to nothing — reports that explicitly. "No signal" is never treated as "safe."
+
+---
+
+## Architecture
+
+```mermaid
+flowchart TD
+    MSG["Incoming message<br/>text + sender + attached images"] --> S0["Stage 0 — extract<br/>splits sender_id / urls / body text"]
+
+    S0 --> L4A["Layer 4 — image decoder, 1st pass<br/>QR decode + OCR"]
+    S0 --> URLS["URLs found in the body"]
+
+    L4A -->|QR + OCR links| L2["Layer 2 — URL model<br/>lexical features 70% + live HTML fetch 30%"]
+    URLS --> L2
+
+    L2 -->|a fetched link served an image| L4B["Layer 4 — 2nd pass<br/>decode that image too"]
+    L4B -->|new QR/OCR links| L2
+
+    S0 -->|body text| L1["Layer 1 — text model<br/>TF-IDF + SVM"]
+    L4A -->|OCR text| L1
+
+    S0 -->|sender ID| L3["Layer 3 — sender reputation<br/>registry + impersonation rules"]
+    L4A -.->|"header read off the image,<br/>only if no sender given"| L3
+
+    L1 --> FUSION["Fusion — logistic regression<br/>+ sender rule overrides"]
+    L2 --> FUSION
+    L3 --> FUSION
+
+    FUSION --> VERDICT["Verdict<br/>score · confidence · log-odds breakdown"]
+
+    classDef layer1 fill:#1d3a5f,stroke:#4d8dff,color:#fff
+    classDef layer2 fill:#5c3517,stroke:#ff9a4d,color:#fff
+    classDef layer3 fill:#17433d,stroke:#3ecfb0,color:#fff
+    classDef layer4 fill:#3a235c,stroke:#b98dff,color:#fff
+    classDef fusion fill:#2e1f49,stroke:#8a63d2,color:#fff
+    classDef verdict fill:#123a22,stroke:#3ecf7a,color:#fff
+
+    class L1 layer1
+    class L2 layer2
+    class L3 layer3
+    class L4A,L4B layer4
+    class FUSION fusion
+    class VERDICT verdict
+```
+
+Layer 4 is drawn separately from layers 1–3 on purpose: it never casts its own vote. It is a **decoder**, and everything it finds is handed to the layer that already knows how to score that kind of evidence — a QR payload is just another URL, OCR text is just another body of text, a header sitting at the top of a screenshot is just another sender ID (read only when nothing stronger — carrier metadata, a header typed in the body — is available).
+
+### One pipeline, three entry points
+
+The CLI, the Streamlit demo and the web app's FastAPI backend all call the same function. Nothing about the verdict depends on how the message arrived:
+
+```mermaid
+sequenceDiagram
+    actor U as CLI user
+    actor B as Browser
+    participant W as web/ (React)
+    participant A as api/main.py (FastAPI)
+    participant P as analyze_message()
+
+    U->>P: run_pipeline.py "VM-HDFCBK: ..."
+    P-->>U: formatted report / JSON
+
+    B->>W: paste message, attach images
+    W->>A: POST /api/analyze (multipart)
+    A->>P: Message(sender, text, images)
+    P-->>A: result dict
+    A-->>W: JSON response
+    W-->>B: verdict + explanation
+```
+
+### Layer 3 — how a sender is classified
+
+Registered senders win outright before anything else is checked, because 39.8% of registered headers sit within one edit of another registered header — checking impersonation first would flag real senders against their own neighbours:
+
+```mermaid
+flowchart TD
+    H["Normalise header<br/>strip operator prefix + type suffix"] --> R{"On the register?"}
+    R -->|yes| REG["REGISTERED<br/>sender_phish_score = 0.0"]
+    R -->|no| INV{"9+ digit,<br/>all-numeric shape?"}
+    INV -->|yes| INVALID["INVALID_HEADER<br/>rule — overrides the verdict label"]
+    INV -->|no| IMP{"Within 1 edit of a<br/>protected brand header?"}
+    IMP -->|"digit-for-letter sub,<br/>or transposition"| HIGH["IMPERSONATION_HIGH<br/>rule — overrides the verdict label"]
+    IMP -->|"ordinary letter sub,<br/>insertion or deletion"| MED["IMPERSONATION_MEDIUM<br/>reported, does not override"]
+    IMP -->|no match| UNK["UNKNOWN<br/>sender_phish_score = None"]
+
+    style REG fill:#123a22,stroke:#3ecf7a,color:#fff
+    style INVALID fill:#4a1420,stroke:#ff5d7a,color:#fff
+    style HIGH fill:#4a1420,stroke:#ff5d7a,color:#fff
+    style MED fill:#4a3a14,stroke:#ffb84d,color:#fff
+    style UNK fill:#222733,stroke:#8b93a3,color:#fff
+```
+
+### Fusion — how the displayed label is chosen
+
+The model's score is never hidden, even when a sender rule overrides what's *displayed*: `label_reason` always says which happened, and `model_label` still carries what the model said on its own.
+
+```mermaid
+flowchart TD
+    SCORE["Fusion model score<br/>(logistic regression over l1 / l2 / l3)"] --> N{"How many layers<br/>contributed?"}
+    N -->|0| INSUFF["INSUFFICIENT EVIDENCE<br/>score is just the model's prior"]
+    N -->|"1, within 0.05 of the threshold"| UNCERTAIN["UNCERTAIN<br/>too close to call on one signal"]
+    N -->|"2–3, or 1 and not near threshold"| MODELLABEL["model_label = PHISHING / LEGITIMATE"]
+
+    INSUFF --> CHECK{"Layer 3 rule fired?"}
+    UNCERTAIN --> CHECK
+    MODELLABEL --> CHECK
+
+    CHECK -->|HIGH-tier impersonation| F1["label = PHISHING - SENDER IMPERSONATION"]
+    CHECK -->|invalid header shape| F2["label = PHISHING - INVALID SENDER"]
+    CHECK -->|no rule fired| F3["label = model_label, unchanged"]
+
+    style F1 fill:#4a1420,stroke:#ff5d7a,color:#fff
+    style F2 fill:#4a1420,stroke:#ff5d7a,color:#fff
+    style F3 fill:#123a22,stroke:#3ecf7a,color:#fff
+```
+
+### How a verdict is explained
+
+The fusion layer is a logistic regression, which means its decision is a plain sum in log-odds space: `logit = intercept + Σ(coefficient × feature value)`. The pipeline exploits that to decompose every score exactly — not approximately — into a baseline (what the model says when no layer has anything to measure) plus one term per layer. The chart below is a worked example with clean, illustrative numbers — not a real inference — showing how a baseline of 0.45 moves to a final score of 0.89 as each layer's evidence is added in:
+
+![Fusion log-odds waterfall, worked example](fusion_waterfall_example.png)
+
+A real explanation also reports what the score *would have been* with each layer removed, which is how "decisive" is defined: removing a decisive layer flips the verdict across the threshold.
+
+---
+
+## Try it
+
+### Web app
+
+```
+┌─────────────────────────────┐   ┌─────────────────────────────┐
+│ web/ — React + Vite + Tailwind│   │ api/ — FastAPI               │
+│ one page: paste a message,   │──▶│ wraps analyze_message();     │
+│ attach images, see the      │   │ adds no detection logic       │
+│ verdict and its explanation  │   │ of its own                    │
+└─────────────────────────────┘   └─────────────────────────────┘
+```
+
+| Input | Results |
+|---|---|
+| ![Input form](prototype_screenshot_1_input.jpg) | ![Results view](prototype_screenshot_2_results.jpg) |
+
+```bash
+# backend — from the project root, with the venv active
+uvicorn api.main:app --reload --port 8000
+
+# frontend — in a second terminal
+cd web
+npm install
+npm run dev
+```
+
+### Command line
+
+```bash
+python run_pipeline.py "VM-HDFCBK: Your account is suspended. Verify at http://hdfc-secure.tk/login"
+python run_pipeline.py --sender VM-HDFCBK "Your account is suspended."
+python run_pipeline.py --image screenshot.png "Check this"      # repeatable, image-only OK
+python run_pipeline.py --demo                                   # built-in sample messages
+python run_pipeline.py --json "..."                              # raw result dict
+```
+
+### Setup
 
 ```bash
 python -m venv venv
@@ -19,72 +187,65 @@ pip install -r requirements.txt
 python -c "import nltk; nltk.download('punkt'); nltk.download('stopwords'); nltk.download('wordnet')"
 ```
 
-Score a message:
+Layer 4 also needs the Tesseract OCR binary on the machine (not a pip package — see `requirements.txt` for the note on pointing at it via `TESSERACT_CMD`). Without it, layer 4 degrades gracefully: text-only messages are scored exactly as if it weren't there.
 
-```bash
-python run_pipeline.py "VM-HDFCBK: Your account is suspended. Verify at http://hdfc-secure.tk/login"
-python run_pipeline.py --sender VM-HDFCBK "Your account is suspended."
-python run_pipeline.py --demo          # built-in sample messages
-python run_pipeline.py --json "..."    # raw result dict
-```
-
-Or run the demo UI:
-
-```bash
-streamlit run app.py
-```
-
-> Layer 2 makes a real HTTP request per URL (5s timeout), so a message
-> containing links takes a few seconds to analyse.
+> Layer 2 makes a real HTTP request per URL (5s timeout), so a message containing links takes a few seconds to analyse.
 
 ---
 
-## How a message is scored
+## Results
 
-```
-incoming SMS
-   │
-   ├─ STAGE 0   src/pipeline/extract.py
-   │      Splits the message into sender_id + URLs + body. Catches
-   │      schemeless links (bit.ly/xYz, sbi-verify.co.in/login) because
-   │      cleaning strips URLs before layer 1 ever sees them — this is the
-   │      only place they are captured.
-   │
-   ├─ LAYER 1   src/pipeline/layer1_sms.py          → smish_probability
-   │      clean_pipeline() → TF-IDF → SVM (v3, rbf, C=10).
-   │      A message that cleans down to nothing returns "no signal" rather
-   │      than a guess; layer 2 still has the link.
-   │
-   ├─ LAYER 2   src/pipeline/layer2_url.py          → url_phish_score
-   │      Wraps src/stage2_url/. Trusted domains short-circuit to 0.0;
-   │      otherwise 0.7 × (URL text + lexical model) + 0.3 × live HTML red
-   │      flags. Aggregated across links with MAX — a message is only as
-   │      safe as its most dangerous link.
-   │
-   ├─ LAYER 3   src/pipeline/layer3_sender.py       → sender_phish_score
-   │      Strict lookup in the custom sender dataset. legit → 0.0,
-   │      phishing → 1.0, not found → unknown (None). No heuristics.
-   │
-   └─ FUSION    src/pipeline/fusion.py              → verdict + reasons
-          Logistic regression over the three scores. Absent signals are
-          mean-imputed with an explicit presence flag, so "no signal" is
-          never read as "safe". Emits a ranked plain-English explanation.
-```
+Model selection and the effect of combining layers over scoring on text alone:
 
-Both entry points (`run_pipeline.py`, `app.py`) call `analyze_sms()` in
-`src/pipeline/pipeline.py`.
+| | |
+|---|---|
+| ![Layer 1 bake-off](chart1_layer1_bakeoff_f1.png) | ![Layer 1 version history](chart2_layer1_version_history.png) |
+| ![Layers vs fusion](chart3_layers_vs_fusion.png) | ![Fusion confusion matrix](chart4_fusion_confusion_matrix.png) |
+
+![Dataset composition](chart5_dataset_composition.png)
 
 ---
 
-## Rebuilding everything from source
+## Project layout
 
-The scripts in `scripts/` are numbered in dependency order, with one
-exception: **step 12 runs first**. It trains the layer 2 URL model, which step
-10 needs in order to score the dataset's URLs. It is numbered 12 only because
-01-11 were established before stage 2 was folded in, and renumbering them would
-invalidate every existing reference. Read the order as **12 → 01…09 → 10 → 11**.
+```
+├── app.py                      Streamlit demo (full pipeline, single-file UI)
+├── run_pipeline.py             CLI entry point
+├── api/                        FastAPI wrapper around the pipeline — adds no logic of its own
+├── web/                        React + Vite + Tailwind frontend
+├── requirements.txt
+├── scripts/                    numbered steps that build every trained artifact
+│   └── utils/                   dataset download + verification helpers
+├── src/
+│   ├── preprocessing/
+│   │   └── clean_text.py       clean_pipeline() — used at BOTH train and inference time
+│   ├── pipeline/                the four runtime layers + fusion (see Architecture above)
+│   │   ├── extract.py             stage 0: sender / URL / text extraction
+│   │   ├── layer1_sms.py          wraps the trained text model
+│   │   ├── layer2_url.py          wraps the trained URL model
+│   │   ├── layer3_sender.py       registry lookup + impersonation rules
+│   │   ├── layer4_image.py        QR decode + OCR, with on-disk caching
+│   │   ├── fusion.py              combines the three scores, builds the explanation
+│   │   └── pipeline.py            wires all of the above into analyze_message()
+│   ├── stage2_url/              URL model code (features.py + predict.py)
+│   └── stage4_image/            image decoding code (decode.py + predict.py)
+├── data/
+│   ├── raw/                     source datasets
+│   ├── processed/                merged, cleaned, split, feature tables
+│   ├── features/                 .npy feature matrices, Word2Vec model
+│   └── sender_registry_all.csv   23k+ row sender header registry
+├── saved_models/                all trained artifacts
+├── results/                     ml_results.json
+└── notebooks/eda.ipynb
+```
 
-Run them from the project root:
+Only library code lives under `src/`. Anything that runs once to produce an artifact is a numbered script in `scripts/`.
+
+---
+
+## Rebuilding the models from source
+
+The scripts in `scripts/` are numbered in dependency order, with one exception: **step 12 runs first**. It trains the layer 2 URL model, which step 10 needs in order to score the dataset's URLs.
 
 | # | Script | Produces |
 |---|---|---|
@@ -93,118 +254,29 @@ Run them from the project root:
 | 03 | `03_train_test_split.py` | `train.csv`, `test.csv` (stratified 80/20) |
 | 04 | `04_build_tfidf_features.py` | TF-IDF + SVD features, `tfidf_vectorizer.pkl` |
 | 05 | `05_build_word2vec_features.py` | Word2Vec model + features |
-| 06 | `06_train_ml_models.py` | LR/NB/SVM/RF/XGB on both feature sets → `results/ml_results.json` |
-| 07 | `07_augment_data.py` | `train_augmented.csv` (adds transactional SMS) |
+| 06 | `06_train_ml_models.py` | LR/NB/SVM/RF/XGB on both feature sets |
+| 07 | `07_augment_data.py` | adds transactional SMS to the legitimate class |
 | 08 | `08_retrain_svm_v2.py` | `TFIDF_SVM_v2.pkl` |
 | 09 | `09_retrain_svm_v3.py` | `TFIDF_SVM_v3.pkl` **(deployed layer 1)** + out-of-fold scores |
 | 10 | `10_build_fusion_features.py` | `fusion_features.csv` (+ URL score cache) |
 | 11 | `11_train_fusion.py` | `fusion_lr.pkl` **(deployed fusion layer)** |
-| 12 | `12_train_stage2_url.py` | `stage2_url_model.pkl` + `stage2_feature_transformer.pkl` **(deployed layer 2)** — runs *before* step 10 |
+| 12 | `12_train_stage2_url.py` | `stage2_url_model.pkl` + feature transformer **(deployed layer 2)** — run before step 10 |
 
-Steps 04–06 are the model bake-off that selected SVM; the deployed text model
-comes from 09. Step 05 is only needed if you want the Word2Vec comparison
-numbers.
+Steps 04–06 are the model bake-off that selected SVM over the alternatives; the deployed text model comes from step 09. Step 12 is kept for provenance — the deployed layer 2 artifacts were fitted under a different scikit-learn version, so re-running it will not reproduce them byte-for-byte, and it overwrites the deployed model.
 
-**Step 12 is provenance, not a step you need to run.** The deployed layer 2
-artifacts were fitted under scikit-learn 1.8.0 while this venv runs 1.4.2, so
-re-running it will not reproduce them byte for byte — and it overwrites the
-deployed model. It is kept so layer 2 is rebuildable and its training data is
-documented, the same way layers 1 and 3 are.
+`scripts/svd_variance_check.py`, `scripts/make_results_charts.py` and `scripts/make_fusion_waterfall.py` are diagnostics and documentation generators, not pipeline steps — the last one produces the log-odds chart embedded above. The rest of the diagrams in this README are Mermaid, rendered directly by GitHub.
 
-`scripts/svd_variance_check.py` is a diagnostic (explained variance vs. number
-of SVD components), and `scripts/utils/` holds the one-off dataset download and
-verification helpers.
+### Why layer 2's scores are cached
 
-### Layer 2 scores are cached on purpose
-
-Step 10 hits every URL in the dataset over the network. Those scores are cached
-per URL in `data/processed/l2_url_scores.csv`, because the fetch is **not**
-reproducible — a phishing site that was live during collection is usually dead
-months later, and a dead fetch scores differently from a live one. Pass
-`--refresh-l2` to re-fetch anyway.
+Step 10 hits every URL in the training dataset over the network, and that fetch is **not reproducible** — a phishing site that was live during collection is usually dead months later, and a dead fetch scores differently from a live one. Scores are cached per URL in `data/processed/l2_url_scores.csv`; pass `--refresh-l2` to re-fetch anyway.
 
 ---
 
-## Layout
+## Design decisions worth knowing
 
-```
-├── app.py                      Streamlit demo (full pipeline)
-├── run_pipeline.py             CLI entry point
-├── requirements.txt
-├── scripts/                    numbered build steps, run in order
-│   ├── 01_… 12_…            (12 trains layer 2; see note above)
-│   ├── svd_variance_check.py   diagnostic
-│   └── utils/                  dataset download + verification helpers,
-│                                stage 2 smoke test
-├── src/
-│   ├── preprocessing/
-│   │   └── clean_text.py       clean_pipeline() — used at BOTH train and inference time
-│   ├── pipeline/               the four runtime stages + fusion
-│   └── stage2_url/             URL model code — features.py + predict.py
-│                                (artifacts live in saved_models/)
-├── data/
-│   ├── raw/                    source datasets, incl. the stage 2 URL
-│   │                            training data (stage2_*.csv, 549k rows)
-│   ├── processed/              merged, cleaned, split, feature tables
-│   ├── features/               .npy feature matrices, Word2Vec model
-│   └── custom-dataset_4600.csv.xls   sender dataset (a latin-1 CSV despite the extension)
-├── saved_models/               all trained artifacts
-├── results/                    ml_results.json
-├── notebooks/eda.ipynb
-├── figures/
-└── archive/                    superseded files — see archive/README.md
-```
+A few choices in the fusion layer deliberately cost headline accuracy in exchange for not learning artifacts of how the training data was collected:
 
-Only library code lives under `src/`. Anything that runs once to produce an
-artifact is a numbered script. The one file that is deliberately both — 
-`clean_text.py` — stays in `src/` and is *called* by `scripts/02`, because layer 1
-must clean an incoming SMS with exactly the same code the training data went
-through.
-
----
-
-## Deviations from the paper
-
-These are intentional and documented in the source files that implement them:
-
-- **Dataset 1 excluded.** The paper's HuggingFace source turned out to be Enron
-  corporate *email* (word cloud dominated by "ect", "hou", "enron", "kaminski"),
-  not SMS. See `scripts/01_merge_datasets.py`.
-- **Dataset 2 excluded.** The paper cites only "Kaggle" with no name or link;
-  it could not be identified with confidence.
-- **Dataset 5 added.** A templated persuasion dataset, deduplicated 1000 → 79
-  unique messages, to partly offset the class imbalance the two exclusions
-  created. Not in the original paper.
-- **Per-source deduplication.** Deduplicating the merged set cost Dataset 4 ~82%
-  of its rows, because public SMS corpora share verbatim ham messages.
-  Per-source dedup matches the paper's reported drop counts far more closely.
-- **`class_weight='balanced'`** throughout, for the 83.6/16.4 imbalance.
-- **Partial stopword removal.** The paper names words like *verify*, *urgent*,
-  *now* as too informative to strip; the full keep-list in
-  `src/preprocessing/clean_text.py` extends that with other smishing-signal
-  words and is our own addition.
-- **Layers 2, 3 and fusion** are not in the paper at all — the paper stops at
-  the text model.
-
-## Notes on the fusion layer
-
-Three decisions in `scripts/11_train_fusion.py` deliberately cost headline
-accuracy to avoid learning artifacts of how the custom dataset was collected:
-
-- **`l2_present` is excluded as a feature.** In this dataset every phishing row
-  carries a URL and no legit-without-URL row is phishing, so "has a link" is a
-  perfect one-way rule the model latches onto (coefficient +4.1). Real smishing
-  uses callback numbers and reply-bait with no link, and real bank SMS carry
-  links constantly. Excluding it costs ~7pp of accuracy and buys a model that
-  does not treat "no link" as proof of safety.
-- **Layer 3 is trained out-of-fold.** The sender table is rebuilt from the
-  training rows of each fold, so held-out rows get an honest "unknown" whenever
-  their sender was not seen — which is what happens for the ~55% of senders that
-  are not in the table at inference time.
-- **Layer 3 is split into two directional indicators** rather than
-  (score, present). Out-of-fold there are 194 known-legit matches and *zero*
-  known-phishing ones (a phishing sender is single-use, so it is never in the
-  training fold when its own row is scored). Sharing one coefficient handed
-  known-bad senders an *exonerating* weight; splitting them stops that.
-  `l3_known_phish` is all-zero in training and so carries no weight — the data
-  honestly cannot say what a known-bad sender is worth.
+- **Whether a message *has* a link is not a fusion feature.** In the training data every phishing row carries a URL and no legitimate link-free row is phishing — so "has a link" becomes a perfect, meaningless rule the model would otherwise latch onto. Real smishing uses callback numbers and reply-bait with no link just as often, and real bank SMS carry links constantly.
+- **The sender registry is trained out-of-fold.** It's rebuilt from each fold's training rows, so held-out rows get an honest "unknown" whenever their sender wasn't seen — which is the normal case at inference time, since the majority of real senders aren't in the registry.
+- **Impersonation and invalid-sender detection are rules sitting beside the model, not features inside it.** A phishing sender ID is single-use almost by definition, so the training data contains essentially zero repeated phishing senders to learn a coefficient from. Each rule can override the displayed label; neither touches the model's own score, which stays visible alongside the override.
+- **Layer 4 (images) never gets its own fusion coefficient.** The training data has no images in it, so a column for "is this an image-only message" would be fit against an all-zero feature and mean nothing. Instead, whatever layer 4 extracts is scored through layers 1–3 exactly as if it had arrived as plain text or a plain link.
