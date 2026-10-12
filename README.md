@@ -62,29 +62,6 @@ flowchart TD
 
 Layer 4 is drawn separately from layers 1–3 on purpose: it never casts its own vote. It is a **decoder**, and everything it finds is handed to the layer that already knows how to score that kind of evidence — a QR payload is just another URL, OCR text is just another body of text, a header sitting at the top of a screenshot is just another sender ID (read only when nothing stronger — carrier metadata, a header typed in the body — is available).
 
-### One pipeline, three entry points
-
-The CLI, the Streamlit demo and the web app's FastAPI backend all call the same function. Nothing about the verdict depends on how the message arrived:
-
-```mermaid
-sequenceDiagram
-    actor U as CLI user
-    actor B as Browser
-    participant W as web/ (React)
-    participant A as api/main.py (FastAPI)
-    participant P as analyze_message()
-
-    U->>P: run_pipeline.py "VM-HDFCBK: ..."
-    P-->>U: formatted report / JSON
-
-    B->>W: paste message, attach images
-    W->>A: POST /api/analyze (multipart)
-    A->>P: Message(sender, text, images)
-    P-->>A: result dict
-    A-->>W: JSON response
-    W-->>B: verdict + explanation
-```
-
 ### Layer 3 — how a sender is classified
 
 Registered senders win outright before anything else is checked, because 39.8% of registered headers sit within one edit of another registered header — checking impersonation first would flag real senders against their own neighbours:
@@ -135,7 +112,7 @@ flowchart TD
 
 The fusion layer is a logistic regression, which means its decision is a plain sum in log-odds space: `logit = intercept + Σ(coefficient × feature value)`. The pipeline exploits that to decompose every score exactly — not approximately — into a baseline (what the model says when no layer has anything to measure) plus one term per layer. The chart below is a worked example with clean, illustrative numbers — not a real inference — showing how a baseline of 0.45 moves to a final score of 0.89 as each layer's evidence is added in:
 
-![Fusion log-odds waterfall, worked example](fusion_waterfall_example.png)
+![Fusion log-odds waterfall, worked example](docs/charts/fusion_waterfall_example.png)
 
 A real explanation also reports what the score *would have been* with each layer removed, which is how "decisive" is defined: removing a decisive layer flips the verdict across the threshold.
 
@@ -199,10 +176,10 @@ Model selection and the effect of combining layers over scoring on text alone:
 
 | | |
 |---|---|
-| ![Layer 1 bake-off](chart1_layer1_bakeoff_f1.png) | ![Layer 1 version history](chart2_layer1_version_history.png) |
-| ![Layers vs fusion](chart3_layers_vs_fusion.png) | ![Fusion confusion matrix](chart4_fusion_confusion_matrix.png) |
+| ![Layer 1 bake-off](docs/charts/chart1_layer1_bakeoff_f1.png) | ![Layer 1 version history](docs/charts/chart2_layer1_version_history.png) |
+| ![Layers vs fusion](docs/charts/chart3_layers_vs_fusion.png) | ![Fusion confusion matrix](docs/charts/chart4_fusion_confusion_matrix.png) |
 
-![Dataset composition](chart5_dataset_composition.png)
+![Dataset composition](docs/charts/chart5_dataset_composition.png)
 
 ---
 

@@ -2,7 +2,7 @@
 Generates the Results & Analysis charts for the presentation deck.
 Reads numbers already produced by the pipeline (results/ml_results.json) plus
 the evaluation runs recorded in the PPT prep session; does not retrain anything.
-Saves PNGs to the project root.
+Saves PNGs to docs/charts/, which is what README.md embeds.
 
 Run from project root: python scripts/make_results_charts.py
 """
@@ -13,6 +13,8 @@ import matplotlib.pyplot as plt
 import numpy as np
 
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
+CHARTS_DIR = PROJECT_ROOT / "docs" / "charts"
+CHARTS_DIR.mkdir(parents=True, exist_ok=True)
 plt.rcParams.update({
     "font.size": 12,
     "axes.edgecolor": "#B9BFC9",
@@ -71,7 +73,7 @@ ax.set_title("Layer 1 text-model bake-off: TF-IDF vs. Word2Vec features", fontsi
 ax.legend(frameon=False, loc="lower right")
 style_ax(ax)
 fig.tight_layout()
-fig.savefig(PROJECT_ROOT / "chart1_layer1_bakeoff_f1.png", dpi=200)
+fig.savefig(CHARTS_DIR / "chart1_layer1_bakeoff_f1.png", dpi=200)
 plt.close(fig)
 
 
@@ -104,7 +106,7 @@ ax.set_title("Deployed layer 1 (TF-IDF + SVM) across retraining stages\n— held
 ax.legend(frameon=False, ncol=4, loc="upper center", bbox_to_anchor=(0.5, -0.18))
 style_ax(ax)
 fig.tight_layout()
-fig.savefig(PROJECT_ROOT / "chart2_layer1_version_history.png", dpi=200)
+fig.savefig(CHARTS_DIR / "chart2_layer1_version_history.png", dpi=200)
 plt.close(fig)
 
 
@@ -130,7 +132,7 @@ ax.set_ylim(0, 1.08)
 ax.set_title("Each layer alone vs. the fusion verdict\n(custom dataset, out-of-fold)", fontsize=13, fontweight="bold", pad=14)
 style_ax(ax)
 fig.tight_layout()
-fig.savefig(PROJECT_ROOT / "chart3_layers_vs_fusion.png", dpi=200)
+fig.savefig(CHARTS_DIR / "chart3_layers_vs_fusion.png", dpi=200)
 plt.close(fig)
 
 
@@ -154,7 +156,7 @@ for i in range(2):
 for spine in ax.spines.values():
     spine.set_visible(False)
 fig.tight_layout()
-fig.savefig(PROJECT_ROOT / "chart4_fusion_confusion_matrix.png", dpi=200)
+fig.savefig(CHARTS_DIR / "chart4_fusion_confusion_matrix.png", dpi=200)
 plt.close(fig)
 
 
@@ -181,10 +183,10 @@ for ax, counts, labs, title in (
 
 fig.suptitle("Class imbalance across the two training corpora", fontsize=13.5, fontweight="bold", y=1.03)
 fig.tight_layout()
-fig.savefig(PROJECT_ROOT / "chart5_dataset_composition.png", dpi=200, bbox_inches="tight")
+fig.savefig(CHARTS_DIR / "chart5_dataset_composition.png", dpi=200, bbox_inches="tight")
 plt.close(fig)
 
-print("Saved 5 charts to project root:")
+print(f"Saved 5 charts to {CHARTS_DIR}:")
 for p in ["chart1_layer1_bakeoff_f1.png", "chart2_layer1_version_history.png",
           "chart3_layers_vs_fusion.png", "chart4_fusion_confusion_matrix.png",
           "chart5_dataset_composition.png"]:

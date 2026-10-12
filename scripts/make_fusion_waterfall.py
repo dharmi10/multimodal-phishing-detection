@@ -9,7 +9,7 @@ inference call. The pipeline's own architecture diagram lives separately
 as a hand-built SVG — see scripts/make_architecture_svg.py.
 
 Run from project root: python scripts/make_fusion_waterfall.py
-Saves the PNG to the project root, alongside the results charts.
+Saves the PNG to docs/charts/, alongside the results charts.
 """
 from pathlib import Path
 
@@ -17,6 +17,8 @@ import matplotlib.pyplot as plt
 import numpy as np
 
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
+CHARTS_DIR = PROJECT_ROOT / "docs" / "charts"
+CHARTS_DIR.mkdir(parents=True, exist_ok=True)
 
 plt.rcParams.update({
     "font.size": 11,
@@ -101,7 +103,7 @@ ax.text(len(steps), ax.get_ylim()[0] - 0.35,
         color=GREEN, fontweight="bold")
 
 fig.tight_layout()
-fig.savefig(PROJECT_ROOT / "fusion_waterfall_example.png", dpi=200, bbox_inches="tight")
+fig.savefig(CHARTS_DIR / "fusion_waterfall_example.png", dpi=200, bbox_inches="tight")
 plt.close(fig)
 
-print("wrote fusion_waterfall_example.png")
+print(f"wrote {CHARTS_DIR / 'fusion_waterfall_example.png'}")
