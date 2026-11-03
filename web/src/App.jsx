@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { analyze, AnalyzeError, checkApiHealth, loadSamples } from "./lib/api.js";
 import { Analyzer } from "./components/Analyzer.jsx";
 import { Result } from "./components/Result.jsx";
+import { InstallButton } from "./components/InstallButton.jsx";
 
 // One page, one tool. The analyzer is the first thing on it, and the result
 // appears directly under the form that produced it.
@@ -69,8 +70,9 @@ function Header({ apiLive }) {
         <a href="#top" className="font-display text-xl font-medium tracking-tight">
           Smishing Check
         </a>
-        <nav aria-label="Page sections" className="flex items-center gap-5 text-sm">
+        <nav aria-label="Page sections" className="flex items-center gap-3 text-sm sm:gap-5">
           <StatusPill apiLive={apiLive} />
+          <InstallButton />
         </nav>
       </div>
     </header>

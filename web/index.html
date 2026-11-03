@@ -14,7 +14,21 @@
       rel="stylesheet"
     />
     <title>Smishing Check</title>
-    <link rel="icon" href="data:," />
+
+    <!-- Tints the browser UI on Android to match the header rule. -->
+    <meta name="theme-color" content="#17202a" />
+
+    <!-- iOS does not read the web app manifest at all, so everything that
+         makes "Add to Home Screen" behave like an app is declared here:
+         without apple-mobile-web-app-capable the icon opens in Safari with
+         full browser chrome, and without apple-touch-icon iOS screenshots the
+         page and uses that as the icon. -->
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+    <meta name="apple-mobile-web-app-title" content="Smish Check" />
+    <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png" />
+
+    <link rel="icon" type="image/png" sizes="192x192" href="/icons/icon-192.png" />
   </head>
   <body>
     <div id="root"></div>
