@@ -2,6 +2,16 @@
 
 A four-layer system for catching SMS phishing ("smishing") attacks — text, links, sender identity, and images — fused into a single verdict that shows exactly how it was reached.
 
+**[Try it live →](https://multimodal-phishing-detection.vercel.app)**
+
+| | |
+|---|---|
+| Web app | https://multimodal-phishing-detection.vercel.app |
+| API | https://smishing-check-api.onrender.com |
+| Health check | https://smishing-check-api.onrender.com/api/health |
+
+The frontend is on Vercel (a static build of `web/`) and the API on Render (Docker, from the root `Dockerfile`). The API runs on Render's free tier, so it **spins down after about 15 minutes of inactivity** and the first request after that can take ~50 seconds to wake. Layer 2 also fetches every link live, so a check on a cold instance is slow rather than broken. The three example messages are precomputed and answer instantly either way.
+
 ---
 
 ## What it does
