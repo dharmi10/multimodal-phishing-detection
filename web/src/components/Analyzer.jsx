@@ -11,11 +11,29 @@ const MAX_SENDER = 40;
 const MAX_IMAGES = 5;
 const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
 
+// When a check passes this, stop promising "several seconds" and explain the
+// real reason it is slow. A warm check lands in ~17s with an image, so this
+// only fires when the free instance is waking from cold - the case where the
+// user would otherwise assume the page had hung.
+const SLOW_CHECK_MS = 12000;
+
 export function Analyzer({ samples, busy, error, apiLive, onRun }) {
   const [sender, setSender] = useState("");
   const [text, setText] = useState("");
   const [files, setFiles] = useState([]);
   const [formError, setFormError] = useState(null);
+  const [slow, setSlow] = useState(false);
+
+  // Reset on every new check, so a previously slow one does not pre-label the
+  // next as slow before it has had a chance.
+  useEffect(() => {
+    if (!busy) {
+      setSlow(false);
+      return;
+    }
+    const timer = setTimeout(() => setSlow(true), SLOW_CHECK_MS);
+    return () => clearTimeout(timer);
+  }, [busy]);
 
   // Object URLs for the thumbnails. Revoked when the files change, so a
   // removed or replaced image does not stay in memory.
@@ -152,7 +170,9 @@ export function Analyzer({ samples, busy, error, apiLive, onRun }) {
               </button>
               {busy && (
                 <p className="text-sm text-muted" role="status">
-                  Links are fetched live, so this can take several seconds.
+                  {slow
+                    ? "Still going. The checker sleeps when it has not been used, and waking it takes about a minute. It will not need waking again for the next few checks."
+                    : "Links are fetched live, so this can take several seconds."}
                 </p>
               )}
             </div>

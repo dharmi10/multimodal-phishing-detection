@@ -5,7 +5,23 @@
 // still available, and nothing else is: a typed message needs the live
 // pipeline, and the page says so instead of guessing.
 
-const REQUEST_TIMEOUT_MS = 30000;
+// A check has to survive the worst realistic case, which is not the analysis
+// itself: the API is on Render's free tier and spins down after ~15 minutes
+// idle, so the first request after a pause pays roughly 50s of cold start
+// BEFORE any work starts. On top of that a warm image check measures ~17s
+// (OCR plus the live URL fetches), and a phone on mobile data still has to
+// upload the image. At the old 30s this aborted mid-wake and the page then
+// told the user to "start the API", which was both wrong and unactionable -
+// the API was up, it was being woken.
+const REQUEST_TIMEOUT_MS = 120000;
+
+// The health probe is deliberately slow to give up too. It is not on the
+// critical path (nothing waits for it), and the request itself is what wakes a
+// sleeping instance, so a short timeout bought nothing except a false
+// "Examples only" label on exactly the visit where the user is about to need
+// the live check. While it is unresolved apiLive stays null, which renders
+// neither label - better than confidently showing the wrong one.
+const HEALTH_TIMEOUT_MS = 60000;
 
 // Where the API lives. Empty means "same origin", which is right in dev - the
 // Vite proxy in vite.config.js forwards /api to the local uvicorn - and right
@@ -45,7 +61,9 @@ export function loadSamples() {
 
 export async function checkApiHealth() {
   try {
-    const r = await fetch(`${API_BASE}/api/health`, { signal: AbortSignal.timeout(3000) });
+    const r = await fetch(`${API_BASE}/api/health`, {
+      signal: AbortSignal.timeout(HEALTH_TIMEOUT_MS),
+    });
     return r.ok;
   } catch {
     return false;
@@ -98,8 +116,13 @@ async function fromCache(sender, text, files, reason) {
   if (cached) {
     return { result: cached.result, source: "cached", reason };
   }
+  // "Start the API" was the right instruction when this only ran on a laptop
+  // with uvicorn in another terminal. Deployed, nobody reading this can start
+  // anything, and the usual cause is the free instance waking up rather than
+  // anything being broken - so say the thing that actually helps: wait and
+  // retry.
   throw new AnalyzeError(
-    `${reason} Only the three examples work offline. Start the API to check your own message.`,
+    `${reason} Only the three examples work without it. It sleeps when it has not been used for a while, so try again in a minute.`,
     { offline: true },
   );
 }
