@@ -3,10 +3,36 @@ import { analyze, AnalyzeError, checkApiHealth, loadSamples } from "./lib/api.js
 import { Analyzer } from "./components/Analyzer.jsx";
 import { Result } from "./components/Result.jsx";
 import { InstallButton } from "./components/InstallButton.jsx";
+import { SharePage } from "./components/SharePage.jsx";
+
+// Two entry points, not two pages: the form, and /share, where Android's share
+// sheet drops a message from another app. The path is read once at startup
+// rather than through a router - there is nothing to navigate between, and a
+// router would be more dependency than the one branch is worth.
+export default function App() {
+  if (window.location.pathname === "/share") {
+    return (
+      <Shell>
+        <SharePage />
+      </Shell>
+    );
+  }
+  return <Home />;
+}
+
+function Shell({ apiLive = null, children }) {
+  return (
+    <>
+      <Header apiLive={apiLive} />
+      <main>{children}</main>
+      <Footer />
+    </>
+  );
+}
 
 // One page, one tool. The analyzer is the first thing on it, and the result
 // appears directly under the form that produced it.
-export default function App() {
+function Home() {
   const [samples, setSamples] = useState([]);
   const [apiLive, setApiLive] = useState(null);
   const [busy, setBusy] = useState(false);
@@ -37,29 +63,25 @@ export default function App() {
   }
 
   return (
-    <>
-      <Header apiLive={apiLive} />
-      <main>
-        <Analyzer
-          samples={samples}
-          busy={busy}
-          error={error}
-          apiLive={apiLive}
-          onRun={run}
-        />
-        <div ref={resultRef} className="scroll-mt-20">
-          {outcome && (
-            <Result
-              key={outcome.result.fusion.score + outcome.result.input.raw}
-              result={outcome.result}
-              source={outcome.source}
-              sourceReason={outcome.reason}
-            />
-          )}
-        </div>
-      </main>
-      <Footer />
-    </>
+    <Shell apiLive={apiLive}>
+      <Analyzer
+        samples={samples}
+        busy={busy}
+        error={error}
+        apiLive={apiLive}
+        onRun={run}
+      />
+      <div ref={resultRef} className="scroll-mt-20">
+        {outcome && (
+          <Result
+            key={outcome.result.fusion.score + outcome.result.input.raw}
+            result={outcome.result}
+            source={outcome.source}
+            sourceReason={outcome.reason}
+          />
+        )}
+      </div>
+    </Shell>
   );
 }
 

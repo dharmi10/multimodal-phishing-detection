@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Share target test</title>
+    <style>
+      body { font: 16px/1.5 system-ui, sans-serif; margin: 0 auto; max-width: 34rem; padding: 2rem 1rem; }
+      label { display: block; margin-top: 1rem; font-weight: 600; }
+      input, textarea { width: 100%; box-sizing: border-box; padding: .5rem; font: inherit; }
+      button { margin-top: 1.5rem; padding: .7rem 1.2rem; font: inherit; }
+      p.note { background: #f4f6f4; border-left: 3px solid #17202a; padding: .75rem 1rem; }
+    </style>
+  </head>
+  <body>
+    <h1>Share target test</h1>
+    <p class="note">
+      Not shipped in a production build. This posts the same multipart body Android's share sheet
+      sends, so the service worker's <code>POST /share</code> handler can be exercised on desktop.
+      It needs the real worker, which only exists in a build: run
+      <code>npm run preview:share</code> and open this page from the preview server.
+    </p>
+
+    <form action="/share" method="POST" enctype="multipart/form-data">
+      <label for="title">title</label>
+      <input id="title" name="title" value="Message from VM-HDFCBK" />
+
+      <label for="text">text</label>
+      <textarea id="text" name="text" rows="4">
+Your account is blocked. Verify now at http://hdfc-verify-kyc.in/login</textarea
+      >
+
+      <label for="url">url</label>
+      <input id="url" name="url" value="http://hdfc-verify-kyc.in/login" />
+
+      <label for="images">images</label>
+      <input id="images" name="images" type="file" accept="image/*" multiple />
+
+      <button type="submit">POST to /share</button>
+    </form>
+  </body>
+</html>
