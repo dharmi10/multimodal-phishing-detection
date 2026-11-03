@@ -1,0 +1,37 @@
+# Runtime dependencies for the deployed API (api/main.py) only.
+#
+# requirements.txt is the full development set: it also carries Streamlit, the
+# EDA/figure stack, gensim, xgboost and the dataset-acquisition tooling, none of
+# which api/main.py or src/pipeline/ import. Installing those on the server
+# costs build minutes and image size and buys nothing, so this file is the
+# deployed subset. Versions are copied from requirements.txt verbatim - do not
+# drift them apart. In particular scikit-learn stays on 1.4.2, for the pickle
+# compatibility reason documented in src/pipeline/layer2_url.py.
+
+# --- core ---
+pandas==2.2.2
+numpy==1.26.4
+scipy==1.15.3
+joblib==1.5.3
+
+# --- modelling (layer 1, layer 2 and the fusion model are all sklearn) ---
+scikit-learn==1.4.2
+
+# --- text processing ---
+nltk==3.8.1
+
+# --- layer 2 fetches each URL live and parses its HTML ---
+requests==2.34.2
+beautifulsoup4==4.15.0
+
+# --- layer 4 decodes QR codes and OCRs text out of images ---
+# The Tesseract and zbar system libraries are installed by the Dockerfile;
+# these two packages are only the Python wrappers.
+pillow==10.4.0
+pyzbar==0.1.9
+pytesseract==0.3.13
+
+# --- web API ---
+fastapi==0.115.0
+uvicorn==0.30.6
+python-multipart==0.0.9

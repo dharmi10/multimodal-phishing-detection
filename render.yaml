@@ -1,0 +1,42 @@
+# Render Blueprint for the API. Deploy with: Render dashboard -> New ->
+# Blueprint -> pick this repo. Render reads this file and creates the service.
+#
+# The frontend is NOT here - it deploys to Vercel out of web/ (see web/README.md).
+services:
+  - type: web
+    name: smishing-check-api
+    runtime: docker
+    dockerfilePath: ./Dockerfile
+    region: singapore
+
+    # Free tier: 512 MB RAM, and the instance spins down after ~15 minutes idle,
+    # so the first request after a pause pays a cold start of roughly a minute
+    # (loading sklearn plus the stage 2 pickles, ~21 MB, on top of that).
+    # The three cached samples in web/public/demo/ are what keep the page
+    # answering while this is waking up.
+    plan: free
+
+    # /api/health is api/main.py's own endpoint. It loads no model, so it
+    # answers while the pipeline is still warming up.
+    healthCheckPath: /api/health
+
+    envVars:
+      # Which browser origins may call this API. api/main.py reads this and
+      # splits on commas; it falls back to the two localhost dev origins when
+      # unset. Set this to the real Vercel URL after the frontend's first
+      # deploy - a preview deploy on a *.vercel.app subdomain will NOT match,
+      # since CORS has no wildcard subdomain support.
+      - key: ALLOWED_ORIGINS
+        sync: false
+
+      # Layer 4 shells out to the tesseract binary. The Dockerfile installs it
+      # from apt onto PATH, so decode.py needs no explicit path here, but being
+      # explicit keeps the Windows-vs-Linux difference visible.
+      - key: TESSERACT_CMD
+        value: /usr/bin/tesseract
+
+    # One worker. The image holds the sklearn models in memory per process, and
+    # layer 2's live URL fetches are I/O-bound - FastAPI already runs the sync
+    # analyze() handler in a thread pool, so a second worker doubles the memory
+    # for no throughput gain on a small instance.
+    numInstances: 1

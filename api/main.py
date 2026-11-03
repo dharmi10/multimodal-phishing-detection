@@ -9,6 +9,7 @@ Run from the project root, with the project venv:
 
     venv/Scripts/python.exe -m uvicorn api.main:app --port 8000
 """
+import os
 import sys
 from pathlib import Path
 from typing import List, Optional
@@ -33,10 +34,21 @@ MAX_IMAGE_BYTES = 5 * 1024 * 1024
 app = FastAPI(title="Smishing Check API", version="1.0")
 
 # The Vite dev server proxies /api, so CORS is only needed when the built
-# frontend is served from a different origin. Keep it narrow.
+# frontend is served from a different origin - which is exactly the deployed
+# case: the frontend is on Vercel and this API is on Render. Keep it narrow.
+#
+# ALLOWED_ORIGINS is a comma-separated list, set on the Render service. It must
+# name the Vercel origin exactly, scheme included and no trailing slash, because
+# CORS matches origins literally: "https://foo.vercel.app" will not match a
+# preview deploy at "https://foo-git-branch.vercel.app". Unset falls back to the
+# two local dev origins, so nothing changes when running on this machine.
+DEFAULT_ORIGINS = ["http://localhost:5173", "http://127.0.0.1:5173"]
+_configured = os.environ.get("ALLOWED_ORIGINS", "")
+ALLOWED_ORIGINS = [o.strip().rstrip("/") for o in _configured.split(",") if o.strip()] or DEFAULT_ORIGINS
+
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["http://localhost:5173", "http://127.0.0.1:5173"],
+    allow_origins=ALLOWED_ORIGINS,
     allow_methods=["POST", "GET"],
     allow_headers=["Content-Type"],
 )

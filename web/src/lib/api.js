@@ -6,6 +6,19 @@
 // pipeline, and the page says so instead of guessing.
 
 const REQUEST_TIMEOUT_MS = 30000;
+
+// Where the API lives. Empty means "same origin", which is right in dev - the
+// Vite proxy in vite.config.js forwards /api to the local uvicorn - and right
+// for any deploy that serves both halves together. It is NOT right on Vercel,
+// where this page is static and the API is a separate Render service, so
+// VITE_API_BASE is set in the Vercel project and baked in at build time.
+// Vite only exposes vars prefixed VITE_, and only at build time: changing it
+// needs a redeploy, not just a page reload.
+const API_BASE = (import.meta.env.VITE_API_BASE ?? "").replace(/\/+$/, "");
+
+// Stays relative: the samples file is a static asset shipped with the page
+// (web/public/demo/), not something the API serves. It is what keeps the three
+// examples working when the API is unreachable.
 const SAMPLES_URL = "/demo/samples.json";
 
 export class AnalyzeError extends Error {
@@ -32,7 +45,7 @@ export function loadSamples() {
 
 export async function checkApiHealth() {
   try {
-    const r = await fetch("/api/health", { signal: AbortSignal.timeout(3000) });
+    const r = await fetch(`${API_BASE}/api/health`, { signal: AbortSignal.timeout(3000) });
     return r.ok;
   } catch {
     return false;
@@ -55,7 +68,7 @@ export async function analyze({ sender, text, files = [] }) {
 
   let response;
   try {
-    response = await fetch("/api/analyze", {
+    response = await fetch(`${API_BASE}/api/analyze`, {
       method: "POST",
       body: form,
       signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),

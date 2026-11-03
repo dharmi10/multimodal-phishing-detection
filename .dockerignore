@@ -1,0 +1,31 @@
+# Keeps the build context small. Note the negations: the Dockerfile COPYs five
+# specific pickles out of saved_models/ and one CSV out of data/, so those paths
+# have to be let back in after the blanket excludes.
+.git
+venv/
+__pycache__/
+**/__pycache__/
+*.pyc
+.env
+web/
+notebooks/
+archive/
+figures/
+docs/
+results/
+scripts/
+.ipynb_checkpoints/
+*.jpg
+*.png
+app.py
+run_pipeline.py
+
+data/
+!data/sender_registry_all.csv
+
+saved_models/
+!saved_models/TFIDF_SVM_v3.pkl
+!saved_models/tfidf_vectorizer_v3.pkl
+!saved_models/fusion_lr.pkl
+!saved_models/stage2_url_model.pkl
+!saved_models/stage2_feature_transformer.pkl
