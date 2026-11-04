@@ -21,11 +21,18 @@ a translated URL is a different URL, and a translated sender header is not a
 sender header at all. The URLs are then stripped from the body before it is
 sent off, so no link ever leaves this machine inside a translation request.
 
-Providers are both free and keyless, tried in order:
-    1. GoogleTranslator   (deep-translator's unofficial endpoint)
-    2. MyMemoryTranslator (fallback)
+Providers are all free and keyless, tried in order:
+    1. gtx                (Google's translate_a endpoint - see GTX_URL)
+    2. GoogleTranslator   (deep-translator's scrape of the mobile page)
+    3. MyMemoryTranslator (last resort)
 
-Neither is a contract. The endpoint can rate-limit or change shape without
+The order was settled by measurement, not preference. From the Render instance
+the deep-translator scrape returned 429 and MyMemory returned 429, while gtx
+answered in 0.6s - so the two that work from a laptop are exactly the two that
+do not work in production, and the order has to put gtx first or the server
+spends its whole timeout budget on providers that will refuse it.
+
+None of them is a contract. Any of them can rate-limit or change shape without
 notice, which is why every successful translation is written to a disk cache:
 once a message has been translated, it never needs the network again. See
 scripts/prewarm_translations.py.
@@ -108,8 +115,21 @@ _CODE_TO_LANGUAGE = {
 }
 
 PROVIDER_CACHE = "cache"
+PROVIDER_GTX = "gtx"
 PROVIDER_GOOGLE = "google"
 PROVIDER_MYMEMORY = "mymemory"
+
+# Google's "gtx" translation endpoint. Free, keyless, and - unlike the other
+# two - it actually answers from a datacentre IP, which is the only kind this
+# code runs on in production. Measured from the Render instance: the page
+# deep-translator scrapes returned 429, MyMemory returned 429, and this
+# returned a translation in 0.6s. That is why it is tried FIRST; the other two
+# stay as fallbacks because they are what works from a laptop.
+#
+# It also reports the language it detected, which nothing else here does, and
+# that is what finally tells Hindi from Marathi instead of labelling both
+# "Hindi/Marathi".
+GTX_URL = "https://translate.googleapis.com/translate_a/single"
 
 REASON_TRANSLATION_FAILED = "translation_failed"
 
@@ -271,10 +291,40 @@ def _call_with_timeout(func, seconds: float):
     return True, box.get("value")
 
 
+def _gtx(text: str):
+    """
+    Translate via Google's gtx endpoint. Returns (english, detected_code).
+
+    The response is a nested array, not an object:
+
+        [[["your account closed", "<original>", ...], ...], null, "hi", ...]
+         ^ segment list, one per sentence              ^ detected source
+
+    A long message comes back as SEVERAL segments and they have to be joined,
+    or only the first sentence survives - which would quietly truncate exactly
+    the long smishing messages that carry the most signal.
+    """
+    import requests
+
+    response = requests.get(
+        GTX_URL,
+        params={"client": "gtx", "sl": "auto", "tl": "en", "dt": "t", "q": text},
+        timeout=timeout_seconds(),
+    )
+    response.raise_for_status()
+    payload = response.json()
+
+    segments = payload[0] or []
+    english = "".join(seg[0] for seg in segments if seg and seg[0])
+
+    detected = payload[2] if len(payload) > 2 and isinstance(payload[2], str) else None
+    return english, detected
+
+
 def _google(text: str):
     from deep_translator import GoogleTranslator
 
-    return GoogleTranslator(source="auto", target="en").translate(text)
+    return GoogleTranslator(source="auto", target="en").translate(text), None
 
 
 def _mymemory(text: str, script: str):
@@ -287,9 +337,10 @@ def _mymemory(text: str, script: str):
     if not source:
         raise ValueError(f"no MyMemory source language for script {script!r}")
 
-    return MyMemoryTranslator(source=source, target=MYMEMORY_TARGET).translate(
+    english = MyMemoryTranslator(source=source, target=MYMEMORY_TARGET).translate(
         text[:MYMEMORY_MAX_CHARS]
     )
+    return english, None
 
 
 def translate_to_english(text: str, script: Optional[str] = None,
@@ -341,31 +392,37 @@ def translate_to_english(text: str, script: Optional[str] = None,
             )
 
     seconds = timeout_seconds()
+
+    # gtx first: it is the one that answers from a server. See GTX_URL.
     attempts = (
+        (PROVIDER_GTX, lambda: _gtx(stripped)),
         (PROVIDER_GOOGLE, lambda: _google(stripped)),
         (PROVIDER_MYMEMORY, lambda: _mymemory(stripped, script)),
     )
 
     for provider, call in attempts:
-        ok, english = _call_with_timeout(call, seconds)
-        if not ok or not isinstance(english, str) or not english.strip():
+        ok, payload = _call_with_timeout(call, seconds)
+        if not ok or not payload:
+            continue
+
+        english, detected = payload
+        if not isinstance(english, str) or not english.strip():
             continue
 
         english = english.strip()
         if use_cache:
-            # source_code is deliberately NOT stored. It is the language we
-            # ASKED the provider for, derived from the script, and writing it
-            # here then reading it back on a cache hit would launder a guess
-            # into a detection: every Devanagari message would come back
-            # labelled "Hindi" and a Marathi one would be named wrongly. The
-            # key is reserved for a provider that genuinely reports the source.
+            # Only a code the provider actually REPORTED is stored. The code we
+            # asked for is derived from the script and storing that would
+            # launder a guess into a detection, labelling every Devanagari
+            # message "Hindi" and naming a Marathi one wrongly. gtx reports a
+            # real one; the other two report nothing and store None.
             cache[key] = {
                 "translated": english,
                 "provider": provider,
-                "source_code": None,
+                "source_code": detected,
             }
             _save_cache(cache)
-        return result(True, english, provider)
+        return result(True, english, provider, detected)
 
     return result(False)
 
