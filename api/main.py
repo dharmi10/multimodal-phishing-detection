@@ -59,6 +59,47 @@ def health():
     return {"status": "ok"}
 
 
+@app.get("/api/_translate_debug")
+def translate_debug():
+    """
+    TEMPORARY. Why a translation failed, as seen from THIS machine.
+
+    The pipeline swallows provider errors on purpose - a failed translation is
+    reported as "translation_failed" and layer 1 abstains - but that leaves no
+    way to tell a rate limit from a timeout from a DNS failure on the server,
+    which is exactly what needs to be known. Remove once the provider question
+    is settled.
+    """
+    import time
+
+    import requests
+    from deep_translator import GoogleTranslator, MyMemoryTranslator
+
+    sample = "आपका खाता बंद"
+    out = {}
+
+    def gtx():
+        return requests.get(
+            "https://translate.googleapis.com/translate_a/single",
+            params={"client": "gtx", "sl": "auto", "tl": "en", "dt": "t", "q": sample},
+            timeout=10,
+        ).text[:200]
+
+    for name, call in (
+        ("google", lambda: GoogleTranslator(source="auto", target="en").translate(sample)),
+        ("mymemory", lambda: MyMemoryTranslator(source="hi-IN", target="en-GB").translate(sample)),
+        ("gtx", gtx),
+    ):
+        started = time.time()
+        try:
+            out[name] = {"ok": True, "result": str(call())[:200]}
+        except Exception as exc:  # noqa: BLE001 - the error text is the point
+            out[name] = {"ok": False, "error": f"{type(exc).__name__}: {exc}"[:300]}
+        out[name]["seconds"] = round(time.time() - started, 2)
+
+    return out
+
+
 @app.post("/api/analyze")
 def analyze(
     text: str = Form(""),

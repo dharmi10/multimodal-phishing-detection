@@ -1,6 +1,11 @@
 {
   "version": "1",
   "entries": {
+    "a3f70136d3e5ce3db65431e46a471f463acad2d439eaeeda20121ab0b7445646": {
+      "translated": "Your SBI account will be closed",
+      "provider": "mymemory",
+      "source_code": null
+    },
     "39ae0d93302bd4e0cb4da1b8321e822fd53916d135d9c0f999f951f6f911fb6c": {
       "translated": "Your SBI account has been suspended. Complete KYC immediately:",
       "provider": "mymemory",
