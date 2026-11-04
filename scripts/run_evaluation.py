@@ -281,6 +281,138 @@ def probe_providers() -> dict:
     return {"sample": sample, "results": results}
 
 
+def measure_layer2_separation() -> dict:
+    """
+    F. Layer 2's score against ground truth, on the fusion training table.
+
+    data/processed/fusion_features.csv is the only place in the project where a
+    layer 2 score sits next to a label, which is what makes it the honest
+    source here: these are real scores the URL model produced for real
+    messages, not a fresh run invented for a chart. Rows whose message carried
+    no URL have no l2_score and are dropped - layer 2 abstains there, and an
+    abstention is not a score.
+    """
+    frame = pd.read_csv(PROJECT_ROOT / "data" / "processed" / "fusion_features.csv")
+    scored = frame.dropna(subset=["l2_score"])
+
+    phish = scored.loc[scored["y"] == 1, "l2_score"].tolist()
+    legit = scored.loc[scored["y"] == 0, "l2_score"].tolist()
+
+    # ROC AUC the direct way: the probability that a random phishing URL
+    # outscores a random legitimate one, ties counting a half. No sklearn
+    # import needed and the definition stays visible.
+    wins = ties = 0
+    for p in phish:
+        for l in legit:
+            if p > l:
+                wins += 1
+            elif p == l:
+                ties += 1
+    pairs = len(phish) * len(legit)
+    auc = (wins + 0.5 * ties) / pairs if pairs else 0.0
+
+    # The best single cut-off on this data, swept over the observed scores.
+    best = {"threshold": None, "accuracy": 0.0}
+    for candidate in sorted(set(phish + legit)):
+        tp = sum(1 for p in phish if p >= candidate)
+        tn = sum(1 for l in legit if l < candidate)
+        accuracy = (tp + tn) / (len(phish) + len(legit))
+        if accuracy > best["accuracy"]:
+            best = {"threshold": float(candidate), "accuracy": accuracy,
+                    "tp": tp, "fn": len(phish) - tp,
+                    "tn": tn, "fp": len(legit) - tn}
+
+    def mean(values):
+        return sum(values) / len(values) if values else 0.0
+
+    return {
+        "phish_scores": phish,
+        "legit_scores": legit,
+        "n_phish": len(phish),
+        "n_legit": len(legit),
+        "mean_phish": mean(phish),
+        "mean_legit": mean(legit),
+        "auc": auc,
+        "best_cut": best,
+    }
+
+
+# Real URLs, one per branch of predict_url_detail. The phishing-shaped ones are
+# the links from data/multilingual_samples.csv and the test images; the live
+# ones are the sites those messages impersonate or cite.
+LAYER2_URLS = [
+    "google.com",
+    "https://www.mahadiscom.in/en/home/",
+    "https://irctc.co.in/track/bme9fp",
+    "bit.ly/3epWTBN",
+    "meribank-kyc.co.in/verify",
+    "sbi-kyc-verify.tk/login",
+    "win-prize.ga/claim",
+]
+
+
+def measure_layer2_urls() -> dict:
+    """
+    G. Layer 2 on real URLs, with the branch each one took.
+
+    predict_url_detail is called for the score that counts, and the two halves
+    it blends are recomputed with the same functions it uses, so the stacked
+    bars add up to the number the pipeline actually produced rather than to a
+    reimplementation of it.
+    """
+    from urllib.parse import urlparse
+
+    from src.pipeline import layer2_url
+
+    # Going through layer2_url._stage2() rather than importing src.stage2_url
+    # directly is not a detail: it is what applies the sklearn 1.8 -> 1.4 IDF
+    # patch documented in layer2_url.py. Imported the other way the vectoriser
+    # raises "idf vector is not fitted", and these would be scores from a
+    # different code path than the pipeline's.
+    layer2_url._stage2()
+    stage2 = sys.modules["predict"]
+
+    rows = []
+    for url in LAYER2_URLS:
+        started = time.perf_counter()
+        detail = stage2.predict_url_detail(url)
+        elapsed = (time.perf_counter() - started) * 1000
+
+        check_url = url if url.startswith(("http://", "https://")) else "http://" + url
+        domain = urlparse(check_url).netloc.replace("www.", "")
+
+        lexical = red_flags = None
+        branch = "blended (lexical + HTML red flags)"
+
+        if domain in stage2.TRUSTED_DOMAINS:
+            branch = "trusted domain, not fetched"
+        elif detail["abstained"]:
+            branch = "abstained, image handed to layer 4"
+        else:
+            lexical = stage2._get_text_lexical_score(url)
+            resource = stage2.fetch_resource(url)
+            if resource is None:
+                branch = "unreachable, lexical half only"
+            else:
+                red_flags = stage2._red_flags_from_html(
+                    stage2.analyze_html(resource["text"], url))
+
+        rows.append({
+            "url": url,
+            "score": detail["phish_score"],
+            "abstained": detail["abstained"],
+            "content_type": detail["content_type"],
+            "branch": branch,
+            "lexical": lexical,
+            "red_flags": red_flags,
+            "lexical_contribution": 0.7 * lexical if lexical is not None else None,
+            "red_flag_contribution": 0.3 * red_flags if red_flags is not None else None,
+            "ms": elapsed,
+        })
+
+    return {"rows": rows, "weights": {"lexical": 0.7, "red_flags": 0.3}}
+
+
 def read_bakeoff() -> dict:
     """E. The stored layer 1 model bake-off."""
     path = PROJECT_ROOT / "results" / "ml_results.json"
@@ -318,6 +450,18 @@ def main() -> int:
         state = "ok" if row["ok"] else "FAILED"
         print(f"   {row['provider']:10} {state:7} {row['ms']:7.0f}ms "
               f"detected={row['detected_code']}")
+
+    print("F. layer 2 score against ground truth ...")
+    out["layer2_separation"] = measure_layer2_separation()
+    f = out["layer2_separation"]
+    print(f"   n={f['n_phish'] + f['n_legit']}  AUC={f['auc']:.4f}  "
+          f"mean phish={f['mean_phish']:.3f} vs legit={f['mean_legit']:.3f}")
+
+    print("G. layer 2 on real URLs, live (be patient) ...")
+    out["layer2_urls"] = measure_layer2_urls()
+    for row in out["layer2_urls"]["rows"]:
+        score = "abstained" if row["score"] is None else f"{row['score']:.3f}"
+        print(f"   {row['url'][:38]:40} {score:>9}  {row['branch']}")
 
     print("E. layer 1 bake-off (stored) ...")
     out["bakeoff"] = read_bakeoff()

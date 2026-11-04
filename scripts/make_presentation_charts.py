@@ -374,6 +374,117 @@ def chart_latency():
     return save(fig, "06_translation_latency.png")
 
 
+# ---------------------------------------------------------------------------
+# 7. Layer 2: how well the URL score separates phishing from legitimate
+# ---------------------------------------------------------------------------
+def chart_layer2_separation():
+    sep = DATA["layer2_separation"]
+    phish, legit = sep["phish_scores"], sep["legit_scores"]
+    cut = sep["best_cut"]
+
+    fig, (ax, ax2) = plt.subplots(1, 2, figsize=(11.5, 5.4),
+                                  gridspec_kw={"width_ratios": [1.5, 1]})
+
+    style_ax(ax)
+    bins = np.linspace(0, 1, 26)
+    ax.hist(legit, bins=bins, color=BLUE, alpha=0.75, label=f"legitimate (n={len(legit)})")
+    ax.hist(phish, bins=bins, color=RED, alpha=0.75, label=f"phishing (n={len(phish)})")
+    ax.axvline(cut["threshold"], color="#3A3F4B", linestyle="--", linewidth=1.3)
+    ax.text(cut["threshold"] + 0.015, ax.get_ylim()[1] * 0.93,
+            f"best cut {cut['threshold']:.2f}", fontsize=9.5, color="#3A3F4B")
+    ax.set_xlabel("layer 2 URL phishing score")
+    ax.set_ylabel("URLs")
+    # Upper left: the right-hand corner is where the "best cut" label sits.
+    ax.legend(frameon=False, loc="upper left", fontsize=10)
+
+    # Right panel: the two means and the confusion at that cut, as plain text,
+    # because four numbers do not need a second set of axes.
+    style_ax(ax2)
+    ax2.barh([1, 0], [sep["mean_legit"], sep["mean_phish"]],
+             color=[BLUE, RED], height=0.45)
+    ax2.set_yticks([1, 0], ["legitimate", "phishing"], fontsize=11)
+    for position, value in ((1, sep["mean_legit"]), (0, sep["mean_phish"])):
+        ax2.text(value + 0.02, position, f"{value:.3f}", va="center",
+                 fontsize=11, fontweight="bold", color="#3A3F4B")
+    ax2.set_xlim(0, 1)
+    # Without an explicit ylim two bars of height 0.45 fill the whole panel.
+    ax2.set_ylim(-0.6, 1.6)
+    ax2.set_xlabel("mean score")
+    ax2.set_title(
+        f"AUC {sep['auc']:.3f}   ·   at the best cut: "
+        f"{cut['tp']}/{len(phish)} caught, {cut['fp']} false alarms",
+        fontsize=10.5, pad=10)
+
+    titled(fig, "Layer 2 (URL model): how far apart the two classes sit",
+           f"Over {len(phish) + len(legit)} scored URLs the model separates them "
+           f"with AUC {sep['auc']:.3f} — mean {sep['mean_phish']:.2f} for phishing "
+           f"against {sep['mean_legit']:.2f} for legitimate.")
+    fig.subplots_adjust(top=0.78)
+    return save(fig, "07_layer2_score_separation.png")
+
+
+# ---------------------------------------------------------------------------
+# 8. Layer 2: the four branches, on real URLs
+# ---------------------------------------------------------------------------
+def chart_layer2_branches():
+    rows = DATA["layer2_urls"]["rows"]
+    rows = sorted(rows, key=lambda r: (r["score"] if r["score"] is not None else -1))
+
+    fig, ax = plt.subplots(figsize=(11.5, 6.2))
+    style_ax(ax)
+
+    positions = np.arange(len(rows))
+    for index, row in enumerate(rows):
+        lexical = row["lexical_contribution"] or 0.0
+        red = row["red_flag_contribution"] or 0.0
+
+        ax.barh(index, lexical, color=BLUE, height=0.5,
+                label="0.7 × lexical model" if index == 0 else None)
+        if red:
+            ax.barh(index, red, left=lexical, color=ORANGE, height=0.5,
+                    label="0.3 × HTML red flags" if red else None)
+
+        score = row["score"]
+        ax.text((score or 0) + 0.015, index,
+                f"{score:.3f}" if score is not None else "abstained",
+                va="center", fontsize=11, fontweight="bold", color="#3A3F4B")
+        # The branch sits in its own column past the plotting area rather than
+        # floating inside it, where the longest bar ran straight through it.
+        ax.text(1.09, index, row["branch"], va="center", fontsize=9.5,
+                color="#5A6170", style="italic")
+
+    ax.axvline(0.5, color=RED, linestyle="--", linewidth=1.2)
+    ax.text(0.5, len(rows) - 0.35, " 0.50", color=RED, fontsize=9.5, va="center")
+
+    ax.set_yticks(positions, [r["url"][:34] for r in rows], fontsize=9.5,
+                  family="monospace")
+    ax.set_xlabel("layer 2 phishing score")
+    ax.set_xlim(0, 1.75)
+    ax.set_xticks(np.arange(0, 1.01, 0.2))
+    ax.spines["bottom"].set_bounds(0, 1.0)
+
+    handles = [
+        plt.Line2D([], [], color=BLUE, lw=8, label="0.7 × lexical model"),
+        plt.Line2D([], [], color=ORANGE, lw=8, label="0.3 × HTML red flags"),
+    ]
+    ax.legend(handles=handles, frameon=False, ncol=2, loc="upper center",
+              bbox_to_anchor=(0.5, -0.10))
+
+    # Counted separately on purpose: an earlier caption called all four dead
+    # links "phishing", but one of them is a legitimate IRCTC tracking link
+    # that is simply offline. Three of the dead four are the phishing-shaped
+    # ones, and those are the ones that land under the threshold.
+    dead = [r for r in rows if r["branch"].startswith("unreachable")]
+    dead_under = [r for r in dead if (r["score"] or 0) < 0.5
+                  and not r["url"].startswith("https://irctc")]
+    titled(fig, "Layer 2 on real URLs, and the branch each one took",
+           f"{len(dead)} of these links were already dead, so only the lexical half "
+           f"scored them — and {len(dead_under)} phishing URLs land under 0.50 as a "
+           "result, which is why the verdict is fused rather than read off layer 2.")
+    fig.subplots_adjust(top=0.82, bottom=0.16)
+    return save(fig, "08_layer2_url_branches.png")
+
+
 def main() -> int:
     print(f"reading {EVAL_PATH.relative_to(PROJECT_ROOT)}")
     chart_confusion()
@@ -382,6 +493,8 @@ def main() -> int:
     chart_score_shift()
     chart_sender_recovery()
     chart_latency()
+    chart_layer2_separation()
+    chart_layer2_branches()
     print(f"\n{len(list(OUT_DIR.glob('*.png')))} charts in "
           f"{OUT_DIR.relative_to(PROJECT_ROOT)}/")
     return 0

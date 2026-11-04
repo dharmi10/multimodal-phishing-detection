@@ -1,6 +1,6 @@
 # Results & Analysis charts
 
-Six figures for the Results & Analysis slide. Each one carries its own one-line
+Eight figures for the Results & Analysis slide. Each one carries its own one-line
 finding under the title, so a slide needs no caption of its own.
 
 Every number plotted here was measured, not typed in. The chain is:
@@ -23,7 +23,9 @@ Render).
 | 3 | `03_multilingual_accuracy_by_language.png` | End-to-end verdicts per language, before/after translation | 9/15 → 12/15 correct; English unchanged at 3/3 |
 | 4 | `04_multilingual_score_shift.png` | Per-message fused score, before → after | 3 phishing crossed 0.50 upward; 2 legitimate also crossed; 1 Hindi scam still below |
 | 5 | `05_sender_recovery_screenshots.png` | Sender ID read off screenshots, before/after the inline-header fix | 1/10 → 4/10 images; 0 false senders introduced |
-| 6 | `06_translation_latency.png` | Translation cost and the provider fallback chain | cold 1,970 ms vs warm 0.04 ms; google refused (HTTP 429), mymemory 1,562 ms, gtx 791 ms |
+| 6 | `06_translation_latency.png` | Translation cost and the provider fallback chain | cold ~1,990 ms vs warm ~0.04 ms; google refused (HTTP 429), mymemory 1,523 ms, gtx 191 ms |
+| 7 | `07_layer2_score_separation.png` | Layer 2 (URL model) score against ground truth | n=177 (80 phishing, 97 legitimate) · AUC 0.964 · mean 0.659 vs 0.350 · best cut 0.52 → 77/80 caught, 11 false alarms |
+| 8 | `08_layer2_url_branches.png` | Layer 2 on 7 real URLs and the branch each took | trusted → 0.000 unfetched; blended → bit.ly 0.834; 4 unreachable → lexical half only |
 
 ## How "before" was measured
 
@@ -37,6 +39,19 @@ Neither before/after comparison uses an old checkout.
   about the network.
 - **Chart 5.** One OCR pass per image, then `sender_candidates_from_lines` is
   called twice — once with the inline matcher disabled, once with it active.
+
+## Where the layer 2 numbers come from
+
+- **Chart 7** uses `data/processed/fusion_features.csv`, the only table in the
+  project where a layer 2 score sits next to a label. Rows whose message
+  carried no URL have no score and are dropped — layer 2 abstains there, and an
+  abstention is not a score. The AUC is computed directly from its definition
+  (the chance a random phishing URL outscores a random legitimate one, ties
+  counting a half), not estimated.
+- **Chart 8** calls `predict_url_detail` live, through `layer2_url._stage2()`
+  so the sklearn 1.8 → 1.4 IDF patch is applied; importing `src.stage2_url`
+  directly raises `NotFittedError` and would have produced scores from a
+  different code path than the pipeline's.
 
 ## Read these caveats before presenting
 
@@ -58,3 +73,13 @@ Neither before/after comparison uses an old checkout.
   not chart 2.
 - **Latency is from a developer machine**, not from Render. The provider mix
   differs there — see the note in `src/pipeline/translate.py`.
+- **Chart 7's URLs are the ones the fusion set happened to contain**, so its
+  AUC describes layer 2 on that sample, not on the open web. The "best cut" is
+  swept on the same data it is scored against, which flatters it; layer 2 does
+  not use a threshold in production anyway — fusion consumes its raw score.
+- **Chart 8 is a live snapshot and will drift.** Four of those links are dead
+  domains, and which ones resolve changes over time; re-running
+  `run_evaluation.py` can move a URL between branches. The point it makes is
+  structural, not a fixed result: when a phishing domain is already offline,
+  layer 2 sees only the lexical half, three of these score under 0.50, and the
+  fused verdict is what still catches them.
