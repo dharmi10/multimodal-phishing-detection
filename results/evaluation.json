@@ -1,0 +1,589 @@
+{
+  "layer1_testset": {
+    "tp": 555,
+    "fp": 0,
+    "tn": 2883,
+    "fn": 12,
+    "accuracy": 0.9965217391304347,
+    "precision": 1.0,
+    "recall": 0.9788359788359788,
+    "f1": 0.9893048128342246,
+    "n": 3450,
+    "seconds": 18.7316780000001,
+    "ms_per_message": 5.4294718840580005
+  },
+  "multilingual": {
+    "rows": [
+      {
+        "language": "english",
+        "truth": "phishing",
+        "before_verdict": "PHISHING",
+        "after_verdict": "PHISHING",
+        "before_score": 0.959185709858431,
+        "after_score": 0.959185709858431,
+        "before_layer1_prob": 0.9999851247677929,
+        "after_layer1_prob": 0.9999851247677929,
+        "detected_language": "English",
+        "translation_used": false,
+        "translation_provider": null,
+        "translated_text": null,
+        "text": "Your account has been suspended. Verify immediately at http://hdfc-secure-verify.tk/login"
+      },
+      {
+        "language": "english",
+        "truth": "phishing",
+        "before_verdict": "PHISHING",
+        "after_verdict": "PHISHING",
+        "before_score": 0.8825810044878786,
+        "after_score": 0.8825810044878786,
+        "before_layer1_prob": 0.9999999996219787,
+        "after_layer1_prob": 0.9999999996219787,
+        "detected_language": "English",
+        "translation_used": false,
+        "translation_provider": null,
+        "translated_text": null,
+        "text": "Congratulations! You have won Rs 25,00,000. Click here to claim your prize: win-prize.ga/claim"
+      },
+      {
+        "language": "english",
+        "truth": "legitimate",
+        "before_verdict": "LEGITIMATE",
+        "after_verdict": "LEGITIMATE",
+        "before_score": 0.04029059977773995,
+        "after_score": 0.04029059977773995,
+        "before_layer1_prob": 0.00990773028292798,
+        "after_layer1_prob": 0.00990773028292798,
+        "detected_language": "English",
+        "translation_used": false,
+        "translation_provider": null,
+        "translated_text": null,
+        "text": "Your HDFC Bank OTP is 724193. Valid for 10 minutes. Do not share it with anyone."
+      },
+      {
+        "language": "hindi",
+        "truth": "phishing",
+        "before_verdict": "LEGITIMATE",
+        "after_verdict": "PHISHING",
+        "before_score": 0.23879858632656945,
+        "after_score": 0.9362321434569978,
+        "before_layer1_prob": 0.34487747337074226,
+        "after_layer1_prob": 0.980908150164281,
+        "detected_language": "Hindi/Marathi",
+        "translation_used": true,
+        "translation_provider": "mymemory",
+        "translated_text": "Your SBI account has been suspended. Complete KYC immediately:",
+        "text": "आपका SBI खाता निलंबित कर दिया गया है। तुरंत KYC पूरा करें: sbi-kyc-verify.tk/login"
+      },
+      {
+        "language": "hindi",
+        "truth": "phishing",
+        "before_verdict": "PHISHING",
+        "after_verdict": "PHISHING",
+        "before_score": 0.8825793859168162,
+        "after_score": 0.8806933718993313,
+        "before_layer1_prob": 0.9999974166645578,
+        "after_layer1_prob": 0.9970084140195056,
+        "detected_language": "Hindi/Marathi",
+        "translation_used": true,
+        "translation_provider": "mymemory",
+        "translated_text": "Congratulations! You have won Rs 25,00,000. Click here to get your reward:",
+        "text": "बधाई हो! आपने 25,00,000 रुपये जीते हैं। अपना इनाम पाने के लिए यहां क्लिक करें: win-prize.ga/claim"
+      },
+      {
+        "language": "hindi",
+        "truth": "legitimate",
+        "before_verdict": "LEGITIMATE",
+        "after_verdict": "LEGITIMATE",
+        "before_score": 0.03875722508746898,
+        "after_score": 0.04029059977773995,
+        "before_layer1_prob": 0.003226827615397249,
+        "after_layer1_prob": 0.00990773028292798,
+        "detected_language": "Hindi/Marathi",
+        "translation_used": true,
+        "translation_provider": "mymemory",
+        "translated_text": "Your HDFC Bank OTP is 724193. Valid for 10 minutes. Do not share it with anyone.",
+        "text": "आपका HDFC बैंक OTP 724193 है। यह 10 मिनट के लिए वैध है। इसे किसी के साथ साझा न करें।"
+      },
+      {
+        "language": "marathi",
+        "truth": "phishing",
+        "before_verdict": "LEGITIMATE",
+        "after_verdict": "PHISHING",
+        "before_score": 0.13032663727494134,
+        "after_score": 0.9279175025800703,
+        "before_layer1_prob": 0.22546775153040113,
+        "after_layer1_prob": 0.9619354979595001,
+        "detected_language": "Hindi/Marathi",
+        "translation_used": true,
+        "translation_provider": "mymemory",
+        "translated_text": "You are about to close your bank account. Update hot tub KYC:",
+        "text": "तुमचे SBI खाते बंद करण्यात आले आहे. ताबडतोब KYC अपडेट करा: sbi-verify.tk/kyc"
+      },
+      {
+        "language": "marathi",
+        "truth": "phishing",
+        "before_verdict": "PHISHING",
+        "after_verdict": "PHISHING",
+        "before_score": 0.882102191095144,
+        "after_score": 0.8679158985382869,
+        "before_layer1_prob": 0.9999977922497773,
+        "after_layer1_prob": 0.9785259891604481,
+        "detected_language": "Hindi/Marathi",
+        "translation_used": true,
+        "translation_provider": "mymemory",
+        "translated_text": "You have earned Rs 10 lakh. Claim Approach:",
+        "text": "तुम्ही 10 लाख रुपयांचे बक्षीस जिंकले आहे. लगेच दावा करा: prize-claim.ga/win"
+      },
+      {
+        "language": "marathi",
+        "truth": "legitimate",
+        "before_verdict": "INSUFFICIENT EVIDENCE",
+        "after_verdict": "PHISHING",
+        "before_score": 0.45016188707821403,
+        "after_score": 0.6695839748826485,
+        "before_layer1_prob": null,
+        "after_layer1_prob": 0.6510527012197534,
+        "detected_language": "Hindi/Marathi",
+        "translation_used": true,
+        "translation_provider": "mymemory",
+        "translated_text": "Your order will be delivered tomorrow. Thank you for your use of our service.",
+        "text": "तुमचा ऑर्डर उद्या वितरित केला जाईल. आमची सेवा वापरल्याबद्दल धन्यवाद."
+      },
+      {
+        "language": "gujarati",
+        "truth": "phishing",
+        "before_verdict": "LEGITIMATE",
+        "after_verdict": "PHISHING",
+        "before_score": 0.13032663727494134,
+        "after_score": 0.9257311208883755,
+        "before_layer1_prob": 0.22546775153040113,
+        "after_layer1_prob": 0.9566037118561692,
+        "detected_language": "Gujarati",
+        "translation_used": true,
+        "translation_provider": "mymemory",
+        "translated_text": "Your SBI account has been closed. Update KYC immediately:",
+        "text": "તમારું SBI ખાતું બંધ કરવામાં આવ્યું છે. તરત જ KYC અપડેટ કરો: sbi-verify.tk/kyc"
+      },
+      {
+        "language": "gujarati",
+        "truth": "phishing",
+        "before_verdict": "PHISHING",
+        "after_verdict": "PHISHING",
+        "before_score": 0.882579621272795,
+        "after_score": 0.8825734091678241,
+        "before_layer1_prob": 0.9999977922497773,
+        "after_layer1_prob": 0.9999878790818892,
+        "detected_language": "Gujarati",
+        "translation_used": true,
+        "translation_provider": "mymemory",
+        "translated_text": "Congratulations! You have won 10 lakh rupees. Click here to receive the prize:",
+        "text": "અભિનંદન! તમે 10 લાખ રૂપિયા જીત્યા છે. ઇનામ મેળવવા માટે અહીં ક્લિક કરો: win-prize.ga/claim"
+      },
+      {
+        "language": "gujarati",
+        "truth": "legitimate",
+        "before_verdict": "INSUFFICIENT EVIDENCE",
+        "after_verdict": "UNCERTAIN",
+        "before_score": 0.45016188707821403,
+        "after_score": 0.5230265035176256,
+        "before_layer1_prob": null,
+        "after_layer1_prob": 0.5494878766428549,
+        "detected_language": "Gujarati",
+        "translation_used": true,
+        "translation_provider": "mymemory",
+        "translated_text": "Your order will be delivered tomorrow. Thank you for using our service.",
+        "text": "તમારો ઓર્ડર આવતીકાલે વિતરિત કરવામાં આવશે. અમારી સેવા વાપરવા બદલ આભાર."
+      },
+      {
+        "language": "hindi",
+        "truth": "phishing",
+        "before_verdict": "LEGITIMATE",
+        "after_verdict": "LEGITIMATE",
+        "before_score": 0.05095976904795248,
+        "after_score": 0.17994504338988943,
+        "before_layer1_prob": 0.05060717132433015,
+        "after_layer1_prob": 0.28341068293730076,
+        "detected_language": "Hindi/Marathi",
+        "translation_used": true,
+        "translation_provider": "mymemory",
+        "translated_text": "Dear Consumer, Your electricity bill for the past month has not been updated. Your power connection will be disconnected at 9:30 pm tonight. Contact the Electricity Officer immediately on: 9123456780",
+        "text": "प्रिय उपभोक्ता, आपका पिछले महीने का बिजली बिल अपडेट नहीं हुआ है। आज रात 9:30 बजे आपका बिजली कनेक्शन काट दिया जाएगा। तुरंत बिजली अधिकारी से इस नंबर पर संपर्क करें: 9123456780"
+      },
+      {
+        "language": "gujarati",
+        "truth": "phishing",
+        "before_verdict": "PHISHING",
+        "after_verdict": "PHISHING",
+        "before_score": 0.7394558243875867,
+        "after_score": 0.9594033059962789,
+        "before_layer1_prob": 0.6494806743972336,
+        "after_layer1_prob": 0.9999991389189112,
+        "detected_language": "Gujarati",
+        "translation_used": true,
+        "translation_provider": "mymemory",
+        "translated_text": "Dear Customer, Your KYC has not been updated, so your bank account will be blocked tonight. Update your details immediately at this link to continue the account:",
+        "text": "પ્રિય ગ્રાહક, તમારું KYC અપડેટ થયું નથી, તેથી આજે રાત્રે તમારું બેંક ખાતું બ્લોક કરવામાં આવશે. ખાતું ચાલુ રાખવા માટે તરત જ આ લિંક પર તમારી વિગતો અપડેટ કરો: http://192.0.2.47/meridian-kyc/verify-account/update.php?id=88213"
+      },
+      {
+        "language": "marathi",
+        "truth": "legitimate",
+        "before_verdict": "LEGITIMATE",
+        "after_verdict": "LEGITIMATE",
+        "before_score": 0.0237305489142066,
+        "after_score": 0.10118687564734605,
+        "before_layer1_prob": 0.0006471237572939699,
+        "after_layer1_prob": 0.25415189967266083,
+        "detected_language": "Hindi/Marathi",
+        "translation_used": true,
+        "translation_provider": "mymemory",
+        "translated_text": "Dear Customer, You have prepared the electricity bill for October 2026. To fill out an online form to view the amount and due date of the bill:",
+        "text": "प्रिय ग्राहक, आपले ऑक्टोबर 2026 चे वीज बिल तयार झाले आहे. बिलाची रक्कम आणि देय तारीख पाहण्यासाठी तसेच ऑनलाइन भरणा करण्यासाठी भेट द्या: https://www.mahadiscom.in/en/home/"
+      }
+    ],
+    "by_language": {
+      "english": {
+        "n": 3,
+        "before_correct": 3,
+        "after_correct": 3
+      },
+      "gujarati": {
+        "n": 4,
+        "before_correct": 2,
+        "after_correct": 3
+      },
+      "hindi": {
+        "n": 4,
+        "before_correct": 2,
+        "after_correct": 3
+      },
+      "marathi": {
+        "n": 4,
+        "before_correct": 2,
+        "after_correct": 3
+      }
+    },
+    "total": {
+      "n": 15,
+      "before_correct": 9,
+      "after_correct": 12
+    }
+  },
+  "sender_images": {
+    "rows": [
+      {
+        "image": "legit_bank_promo.png",
+        "before": null,
+        "after": null,
+        "top_line": "Savings that keep up with you"
+      },
+      {
+        "image": "legit_otp_screenshot.png",
+        "before": "VM-MERIBNK",
+        "after": "VM-MERIBNK",
+        "top_line": "VM-MERIBNK"
+      },
+      {
+        "image": "meribank_clean.png",
+        "before": null,
+        "after": "AX-MERIBNK",
+        "top_line": "< AX-MERIBNK Ne"
+      },
+      {
+        "image": "meribank_lowq.jpg",
+        "before": null,
+        "after": "AX-MERIBNK",
+        "top_line": "< _ AX-MERIBNK X"
+      },
+      {
+        "image": "meribank_noisy.png",
+        "before": null,
+        "after": "AX-MERIBNK",
+        "top_line": "€ ©) AX-MERIBNK Us"
+      },
+      {
+        "image": "phish_bank_card.png",
+        "before": null,
+        "after": null,
+        "top_line": "Dear Customer, your MeridianBank account ending 4417 has been temporarily"
+      },
+      {
+        "image": "phish_payment_success.png",
+        "before": null,
+        "after": null,
+        "top_line": "Payment Received"
+      },
+      {
+        "image": "qr_phish.png",
+        "before": null,
+        "after": null,
+        "top_line": ""
+      },
+      {
+        "image": "qr_phish_static.png",
+        "before": null,
+        "after": null,
+        "top_line": ""
+      },
+      {
+        "image": "real_boi_kyc.png",
+        "before": null,
+        "after": null,
+        "top_line": "Bank of India"
+      }
+    ],
+    "n_images": 10,
+    "before_found": 1,
+    "after_found": 4,
+    "recovered": [
+      "meribank_clean.png",
+      "meribank_lowq.jpg",
+      "meribank_noisy.png"
+    ],
+    "changed_existing": []
+  },
+  "translation": {
+    "rows": [
+      {
+        "language": "hindi",
+        "cold_ms": 2510.121000000254,
+        "warm_ms": 0.03199999991920777,
+        "cold_ok": true,
+        "warm_ok": true,
+        "provider": "mymemory",
+        "warm_cached": true
+      },
+      {
+        "language": "hindi",
+        "cold_ms": 1976.6811999998026,
+        "warm_ms": 0.04549999994196696,
+        "cold_ok": true,
+        "warm_ok": true,
+        "provider": "mymemory",
+        "warm_cached": true
+      },
+      {
+        "language": "hindi",
+        "cold_ms": 2101.2197000000015,
+        "warm_ms": 0.029599999834317714,
+        "cold_ok": true,
+        "warm_ok": true,
+        "provider": "mymemory",
+        "warm_cached": true
+      },
+      {
+        "language": "marathi",
+        "cold_ms": 1661.5897000001496,
+        "warm_ms": 0.04600000011123484,
+        "cold_ok": true,
+        "warm_ok": true,
+        "provider": "mymemory",
+        "warm_cached": true
+      },
+      {
+        "language": "marathi",
+        "cold_ms": 1776.193400000011,
+        "warm_ms": 0.04059999992023222,
+        "cold_ok": true,
+        "warm_ok": true,
+        "provider": "mymemory",
+        "warm_cached": true
+      },
+      {
+        "language": "marathi",
+        "cold_ms": 1867.0282000002771,
+        "warm_ms": 0.04620000072463881,
+        "cold_ok": true,
+        "warm_ok": true,
+        "provider": "mymemory",
+        "warm_cached": true
+      },
+      {
+        "language": "gujarati",
+        "cold_ms": 1813.8220000000729,
+        "warm_ms": 0.032300000384566374,
+        "cold_ok": true,
+        "warm_ok": true,
+        "provider": "mymemory",
+        "warm_cached": true
+      },
+      {
+        "language": "gujarati",
+        "cold_ms": 1945.776499999738,
+        "warm_ms": 0.03280000055383425,
+        "cold_ok": true,
+        "warm_ok": true,
+        "provider": "mymemory",
+        "warm_cached": true
+      },
+      {
+        "language": "gujarati",
+        "cold_ms": 1950.8114999998725,
+        "warm_ms": 0.04079999962414149,
+        "cold_ok": true,
+        "warm_ok": true,
+        "provider": "mymemory",
+        "warm_cached": true
+      },
+      {
+        "language": "hindi",
+        "cold_ms": 2350.307700000485,
+        "warm_ms": 0.05220000002736924,
+        "cold_ok": true,
+        "warm_ok": true,
+        "provider": "mymemory",
+        "warm_cached": true
+      },
+      {
+        "language": "gujarati",
+        "cold_ms": 1788.1870000001072,
+        "warm_ms": 0.025100000129896216,
+        "cold_ok": true,
+        "warm_ok": true,
+        "provider": "mymemory",
+        "warm_cached": true
+      },
+      {
+        "language": "marathi",
+        "cold_ms": 1897.55359999981,
+        "warm_ms": 0.047200000153679866,
+        "cold_ok": true,
+        "warm_ok": true,
+        "provider": "mymemory",
+        "warm_cached": true
+      }
+    ],
+    "provider_counts": {
+      "mymemory": 12
+    },
+    "mean_cold_ms": 1969.9409583333818,
+    "mean_warm_ms": 0.03919166677709048
+  },
+  "provider_probe": {
+    "sample": "आपका खाता बंद कर दिया जाएगा, तुरंत KYC पूरा करें",
+    "results": [
+      {
+        "provider": "google",
+        "ok": false,
+        "ms": 667.2287999999753,
+        "english": null,
+        "detected_code": null
+      },
+      {
+        "provider": "mymemory",
+        "ok": true,
+        "ms": 1562.2236999997767,
+        "english": "Your account will be closed, complete KYC immediately",
+        "detected_code": null
+      },
+      {
+        "provider": "gtx",
+        "ok": true,
+        "ms": 791.3320999996358,
+        "english": "Your account will be locked, complete KYC immediately",
+        "detected_code": "hi"
+      }
+    ]
+  },
+  "bakeoff": {
+    "TFIDF": {
+      "LR": {
+        "best_params": {
+          "C": 10
+        },
+        "accuracy": 0.9904347826086957,
+        "precision": 0.9603448275862069,
+        "recall": 0.982363315696649,
+        "f1": 0.9712292938099389
+      },
+      "NB": {
+        "best_params": {
+          "var_smoothing": 1e-09
+        },
+        "accuracy": 0.8675362318840579,
+        "precision": 0.5669099756690997,
+        "recall": 0.8218694885361552,
+        "f1": 0.6709863210943124
+      },
+      "SVM": {
+        "best_params": {
+          "C": 10,
+          "kernel": "rbf"
+        },
+        "accuracy": 0.9973913043478261,
+        "precision": 1.0,
+        "recall": 0.9841269841269841,
+        "f1": 0.992
+      },
+      "RF": {
+        "best_params": {
+          "max_depth": 20,
+          "n_estimators": 200
+        },
+        "accuracy": 0.9918840579710145,
+        "precision": 1.0,
+        "recall": 0.9506172839506173,
+        "f1": 0.9746835443037974
+      },
+      "XGB": {
+        "best_params": {
+          "max_depth": 4,
+          "n_estimators": 200
+        },
+        "accuracy": 0.9959420289855072,
+        "precision": 0.9946332737030411,
+        "recall": 0.9805996472663139,
+        "f1": 0.9875666074600356
+      }
+    },
+    "W2V": {
+      "LR": {
+        "best_params": {
+          "C": 1
+        },
+        "accuracy": 0.9744927536231884,
+        "precision": 0.8907014681892332,
+        "recall": 0.9629629629629629,
+        "f1": 0.9254237288135593
+      },
+      "NB": {
+        "best_params": {
+          "var_smoothing": 1e-09
+        },
+        "accuracy": 0.9794202898550725,
+        "precision": 0.9275862068965517,
+        "recall": 0.9488536155202821,
+        "f1": 0.9380993897122929
+      },
+      "SVM": {
+        "best_params": {
+          "C": 10,
+          "kernel": "rbf"
+        },
+        "accuracy": 0.9991304347826087,
+        "precision": 0.9982332155477032,
+        "recall": 0.9964726631393298,
+        "f1": 0.9973521624007061
+      },
+      "RF": {
+        "best_params": {
+          "max_depth": 20,
+          "n_estimators": 100
+        },
+        "accuracy": 0.9973913043478261,
+        "precision": 1.0,
+        "recall": 0.9841269841269841,
+        "f1": 0.992
+      },
+      "XGB": {
+        "best_params": {
+          "max_depth": 4,
+          "n_estimators": 200
+        },
+        "accuracy": 0.9985507246376811,
+        "precision": 1.0,
+        "recall": 0.9911816578483245,
+        "f1": 0.995571302037201
+      }
+    }
+  }
+}
