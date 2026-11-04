@@ -40,6 +40,14 @@ COPY src/ src/
 COPY api/ api/
 COPY data/sender_registry_all.csv data/
 
+# The warm translation cache. Without it the container starts cold and has to
+# reach a free translator live on the first non-English message - and from a
+# datacentre IP that is exactly the request both providers rate-limit, so the
+# message reports translation_failed and goes unscored. Shipping the file makes
+# every pre-warmed message a disk read. Re-run scripts/prewarm_translations.py
+# and commit the result after changing the demo messages.
+COPY data/processed/translation_cache.json data/processed/
+
 # Only the five artifacts the pipeline loads. The rest of saved_models/ is 94 MB
 # of model bake-off output (scripts 04-06) that nothing reads at runtime.
 COPY saved_models/TFIDF_SVM_v3.pkl saved_models/
