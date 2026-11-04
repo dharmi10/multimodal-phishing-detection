@@ -25,16 +25,6 @@ gensim==4.4.0
 # --- text processing ---
 nltk==3.8.1
 
-# --- multilingual input (src/pipeline/translate.py) ---
-# Hindi / Marathi / Gujarati messages are translated to English before layer 1
-# scores them. deep-translator is free and needs no API key or account: it
-# drives Google Translate's public endpoint, with MyMemory as a fallback.
-#
-# Neither endpoint is a contract, and the Google one rate-limits (HTTP 429) from
-# shared IPs - which is why successful translations are cached to disk and
-# scripts/prewarm_translations.py exists. Nothing here is on the English path.
-deep-translator==1.11.4
-
 # --- layer 2 fetches each URL live and parses its HTML ---
 requests==2.34.2
 beautifulsoup4==4.15.0

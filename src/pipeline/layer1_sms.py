@@ -21,8 +21,6 @@ from functools import lru_cache
 import joblib
 import numpy as np
 
-from .translate import REASON_TRANSLATION_FAILED, translate_for_scoring
-
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
 MODELS_DIR = PROJECT_ROOT / "saved_models"
 
@@ -79,61 +77,3 @@ def predict_sms(text: str) -> dict:
         "cleaned_text": cleaned,
         "note": None,
     }
-
-
-def predict_sms_multilingual(text: str) -> dict:
-    """
-    Score one SMS body in any of the four supported languages.
-
-    English (and anything else in Latin script, romanized Hinglish included)
-    goes straight to predict_sms, unchanged and with no network call. Hindi,
-    Marathi and Gujarati are translated to English first and the ENGLISH text is
-    what the SVM scores. The model and the vectoriser are untouched - this is a
-    translate-then-score wrapper, not a second classifier.
-
-    Every result carries the five language fields on top of predict_sms's own
-    keys, so a caller never has to ask whether translation happened:
-
-        detected_language, original_text, translated_text,
-        translation_used, translation_provider
-
-    A FAILED translation abstains. It returns the same no-signal shape
-    predict_sms uses for text that cleaned down to nothing - label None,
-    smish_probability None - with "translation_failed" in the note. That is the
-    one rule in here worth stating twice: the untranslated text must never be
-    scored as a fallback. Devanagari and Gujarati characters are stripped by
-    clean_pipeline, so the message would clean to an empty string, come back
-    looking like calm ordinary text, and a dropped network request would have
-    become a false negative. Abstaining hands the call to the fusion layer's
-    presence-flag and mean-imputation logic, which already exists for exactly
-    this case and is not modified.
-    """
-    translation = translate_for_scoring(text)
-
-    fields = {
-        "detected_language": translation["detected_language"],
-        "original_text": translation["original_text"],
-        "translated_text": translation["translated_text"],
-        "translation_used": translation["translation_used"],
-        "translation_provider": translation["translation_provider"],
-    }
-
-    if not translation["ok"]:
-        return {
-            "label": None,
-            "prediction": "unknown",
-            "smish_probability": None,
-            "confidence": None,
-            "decision_score": None,
-            "cleaned_text": "",
-            "note": (
-                f"{REASON_TRANSLATION_FAILED}: the message is in "
-                f"{translation['detected_language']} and no translator could be "
-                "reached, so layer 1 has no text signal to offer"
-            ),
-            **fields,
-        }
-
-    result = predict_sms(translation["scoring_text"])
-    result.update(fields)
-    return result

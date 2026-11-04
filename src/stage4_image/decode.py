@@ -32,7 +32,6 @@ from __future__ import annotations
 
 import io
 import os
-import sys
 import re
 from collections import OrderedDict
 from typing import Any, Dict, List, Optional, Tuple
@@ -71,27 +70,6 @@ else:
 # session takes effect. Needed when the Tesseract binary is not on PATH, which
 # on Windows is the normal case.
 TESSERACT_CMD_ENV = "TESSERACT_CMD"
-
-# Which language packs to read a screenshot with. A smishing screenshot can be
-# in any of the four supported languages, and Tesseract reading Devanagari with
-# the English pack does not fail - it returns confident-looking garbage, which
-# is worse, because the confidence check downstream cannot tell that apart from
-# a genuine reading.
-#
-# "+" means "try all of these", not "the text is in all of these", so naming
-# four costs a little speed per image and nothing in accuracy.
-#
-# The packs are NOT pip-installable: on Debian they are the tesseract-ocr-hin /
-# -mar / -guj apt packages (the Dockerfile installs them), on Windows they are
-# ticked in the UB Mannheim installer. OCR_LANGS overrides the list on a machine
-# with a different set.
-OCR_LANGS_ENV = "OCR_LANGS"
-DEFAULT_OCR_LANGS = "eng+hin+mar+guj"
-FALLBACK_OCR_LANGS = "eng"
-
-# Set once, the first time a language pack turns out to be missing, so the
-# warning is printed once per process rather than once per image.
-_ocr_lang_warning_shown = False
 
 # A "token" for degradation purposes: a run of 3+ alphanumeric characters.
 # Runs of 1-2 characters are dropped because OCR noise on a damaged image
@@ -173,64 +151,6 @@ def _configure_tesseract() -> None:
         pytesseract.pytesseract.tesseract_cmd = command
 
 
-def ocr_languages() -> str:
-    """The Tesseract language list to use, from OCR_LANGS or the default."""
-    return os.environ.get(OCR_LANGS_ENV, "").strip() or DEFAULT_OCR_LANGS
-
-
-def _looks_like_missing_language(error: Exception) -> bool:
-    """
-    Is this Tesseract complaining about a language pack rather than the image?
-
-    Tesseract reports a missing pack as a plain non-zero exit with "Failed
-    loading language" on stderr, which pytesseract raises as a generic
-    TesseractError - there is no distinct exception class to catch, so the
-    message is the only thing available to read. Matched loosely, because the
-    exact wording differs between Tesseract 4 and 5.
-    """
-    message = str(error).lower()
-    return (
-        "failed loading language" in message
-        or "could not initialize tesseract" in message
-        or "tessdata" in message
-    )
-
-
-def _image_to_data(image: Any, langs: str) -> Dict:
-    """
-    Tesseract's word table for one image, retried in English if a pack is
-    missing.
-
-    A machine without the Indic packs installed is a configuration gap, not a
-    broken image: English OCR still reads an English screenshot perfectly well,
-    and the alternative - raising - would take out the whole image path, QR
-    codes and all, on a server that is merely missing an apt package. The
-    warning says which packs to install, once per process.
-    """
-    global _ocr_lang_warning_shown
-
-    try:
-        return pytesseract.image_to_data(image, lang=langs,
-                                         output_type=TesseractOutput.DICT)
-    except Exception as exc:  # pytesseract raises a generic TesseractError
-        if langs == FALLBACK_OCR_LANGS or not _looks_like_missing_language(exc):
-            raise
-
-        if not _ocr_lang_warning_shown:
-            _ocr_lang_warning_shown = True
-            print(
-                f"WARNING: Tesseract could not load language(s) '{langs}' - "
-                f"falling back to '{FALLBACK_OCR_LANGS}'. Non-English "
-                f"screenshots will not be read until the packs are installed "
-                f"(Debian: tesseract-ocr-hin tesseract-ocr-mar "
-                f"tesseract-ocr-guj). Set {OCR_LANGS_ENV} to change the list.",
-                file=sys.stderr,
-            )
-
-        return pytesseract.image_to_data(image, lang=FALLBACK_OCR_LANGS,
-                                         output_type=TesseractOutput.DICT)
-
-
 # Tesseract numbers every word by the page / block / paragraph / line it sits
 # on. Those four together are a line's identity, and they are the only way back
 # from the flat word table to the lines a person actually sees in the picture.
@@ -275,7 +195,7 @@ def _ocr(image: Any) -> Tuple[str, float, List[str]]:
     """
     _configure_tesseract()
 
-    data = _image_to_data(image, ocr_languages())
+    data = pytesseract.image_to_data(image, output_type=TesseractOutput.DICT)
 
     texts = data.get("text", [])
     confs = data.get("conf", [])
