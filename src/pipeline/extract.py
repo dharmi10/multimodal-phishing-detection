@@ -148,38 +148,6 @@ SENDER_TIER_ORDER = (SENDER_TIER_PREFIXED, SENDER_TIER_HEADER, SENDER_TIER_NUMER
 # shape, which is why it is the top tier and needs no stoplist.
 OCR_PREFIXED_SENDER_PATTERN = re.compile(r"^[A-Z]{2}-[A-Z0-9]{3,10}(?:-[A-Z])?$")
 
-# The same operator-prefixed header, found ANYWHERE in a line instead of having
-# to be the whole line.
-#
-# The rule above assumes OCR keeps the header on a line of its own, which is
-# how it looks on screen. Tesseract does not always agree: a status bar, the
-# header and the first line of the body can come back flattened into one line,
-# e.g.
-#
-#     "09:15 € AM) AX-MERIBK Q 482913 is your Meridian Bank login OTP..."
-#
-# There the header was read perfectly and still reached layer 3 as nothing,
-# because the anchored pattern needs the line to BE the header.
-#
-# This stays limited to the operator-prefixed shape - two letters, a dash, the
-# header, an optional carrier suffix - and is deliberately NOT extended to the
-# bare or numeric tiers. Alone on its own line, an all-caps word is at least in
-# the position a header occupies; loose inside a sentence it is just a word,
-# and matching those inline is how an ordinary shouted word ("URGENT", "BANK")
-# becomes a sender. The prefixed shape is the only one distinctive enough to
-# survive being read out of the middle of a line.
-#
-# \b at both ends so a header is not cut out of a longer run of characters.
-OCR_INLINE_PREFIXED_SENDER_PATTERN = re.compile(
-    r"\b([A-Z]{2}-[A-Z0-9]{3,9}(?:-[PSTG])?)\b"
-)
-
-# OCR reads the hyphen in a header as an en- or em-dash often enough to matter,
-# and "VM–MERIBNK" is the same header as "VM-MERIBNK" to everyone except a
-# regex. Normalised before matching rather than written into the pattern, so
-# the sender that comes out is spelled the one way layer 3 looks it up by.
-_DASH_TRANSLATION = str.maketrans({"–": "-", "—": "-"})
-
 # HDFCBK, MERIBNK. 99.2% of the 23,237 registered headers are exactly six
 # uppercase letters, so the shape is right — but so is the shape of plenty of
 # shouted words and button labels, hence the stoplist below.
@@ -245,25 +213,6 @@ def _header_tier(token: str):
     return None
 
 
-def _inline_prefixed_header(line: str):
-    """
-    The first operator-prefixed header sitting inside `line`, or None.
-
-    First match only. A line that genuinely carries the header carries it once;
-    a line that produced several is a line this rule has misread, and picking
-    the earliest keeps the answer stable rather than guessing between them.
-    Earliest is also the right guess on a flattened screenshot line, where
-    everything after the header is message body.
-    """
-    if not isinstance(line, str):
-        return None
-
-    match = OCR_INLINE_PREFIXED_SENDER_PATTERN.search(
-        line.translate(_DASH_TRANSLATION)
-    )
-    return match.group(1) if match else None
-
-
 def sender_candidates_from_lines(lines, scan_lines: int = OCR_SENDER_SCAN_LINES) -> list:
     """
     Every plausible sender header in the top `scan_lines` lines of one image.
@@ -290,31 +239,16 @@ def sender_candidates_from_lines(lines, scan_lines: int = OCR_SENDER_SCAN_LINES)
     for index, raw_line in enumerate(lines[:scan_lines], 1):
         if not isinstance(raw_line, str):
             continue
-
         token = raw_line.strip().strip(_LINE_CHROME)
         tier = _header_tier(token)
-
-        if tier is not None:
-            candidates.append({
-                "sender_id": token,
-                "tier": tier,
-                "line_index": index,
-                "line": raw_line.strip(),
-            })
+        if tier is None:
             continue
-
-        # The whole line is not a header. It may still CONTAIN one, which is
-        # what happens when OCR flattens the status bar, the header and the
-        # first body line together. Tried second, so a line that is a header on
-        # its own is still read exactly as it was before.
-        inline = _inline_prefixed_header(raw_line)
-        if inline:
-            candidates.append({
-                "sender_id": inline,
-                "tier": SENDER_TIER_PREFIXED,
-                "line_index": index,
-                "line": raw_line.strip(),
-            })
+        candidates.append({
+            "sender_id": token,
+            "tier": tier,
+            "line_index": index,
+            "line": raw_line.strip(),
+        })
 
     candidates.sort(key=lambda c: (SENDER_TIER_ORDER.index(c["tier"]), c["line_index"]))
     return candidates
