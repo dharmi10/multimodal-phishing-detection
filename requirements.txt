@@ -29,6 +29,13 @@ nltk==3.8.1
 requests==2.34.2
 beautifulsoup4==4.15.0
 
+# --- the translation step ahead of layer 1 (src/pipeline/translate.py) ---
+# Free and keyless. deep-translator wraps Google's mobile page and MyMemory;
+# both are unofficial endpoints that can rate-limit without notice, which is
+# why translate.py also keeps Google's gtx endpoint as a third fallback (plain
+# `requests`, no extra package) and caches every success to disk.
+deep-translator==1.11.4
+
 # --- layer 4 decodes QR codes and OCRs text out of images ---
 # NOTE: pytesseract is only a wrapper. The Tesseract binary itself is NOT a pip
 # package and must be installed separately (UB Mannheim build on Windows). When

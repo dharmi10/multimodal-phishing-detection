@@ -1,0 +1,25 @@
+{
+  "version": "1",
+  "entries": {
+    "e9e01ffd85463c4ef200df44b468bf6682d6ef6b84150958dbc06bb613be9897": {
+      "translated": "Dear Consumer, Your electricity bill for the past month has not been updated. Your power connection will be disconnected at 9:30 pm tonight. Contact the Electricity Officer immediately on: 9123456780",
+      "provider": "mymemory",
+      "source_code": null
+    },
+    "6d5b92a93ce407f858e5cf3070d858d7def9e163e14616a724cc39c92bc5660b": {
+      "translated": "Dear Customer, Your KYC has not been updated, so your bank account will be blocked tonight. Update your details immediately at this link to continue the account:",
+      "provider": "mymemory",
+      "source_code": null
+    },
+    "9d177fa188816d636765ebd9245661f257720a196083c0e221d49310369a1719": {
+      "translated": "Dear Customer, You have prepared the electricity bill for October 2026. To fill out an online form to view the amount and due date of the bill:",
+      "provider": "mymemory",
+      "source_code": null
+    },
+    "39ae0d93302bd4e0cb4da1b8321e822fd53916d135d9c0f999f951f6f911fb6c": {
+      "translated": "Your SBI account has been suspended. Complete KYC immediately:",
+      "provider": "mymemory",
+      "source_code": null
+    }
+  }
+}

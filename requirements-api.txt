@@ -24,6 +24,9 @@ nltk==3.8.1
 requests==2.34.2
 beautifulsoup4==4.15.0
 
+# --- the translation step ahead of layer 1 (src/pipeline/translate.py) ---
+deep-translator==1.11.4
+
 # --- layer 4 decodes QR codes and OCRs text out of images ---
 # The Tesseract and zbar system libraries are installed by the Dockerfile;
 # these two packages are only the Python wrappers.

@@ -22,6 +22,14 @@ run_pipeline.py
 
 data/
 !data/sender_registry_all.csv
+# The warm translation cache. Without this negation the file is not even in the
+# build context, so the COPY in the Dockerfile fails the build - and a failed
+# build on Render silently keeps the previous image live, which is how this was
+# missed the first time. The parent directory has to be let back in too, or the
+# blanket `data/` exclude still hides what is inside it.
+# See src/pipeline/translate.py.
+!data/processed/
+!data/processed/translation_cache.json
 
 saved_models/
 !saved_models/TFIDF_SVM_v3.pkl

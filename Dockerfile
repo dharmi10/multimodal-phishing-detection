@@ -30,6 +30,14 @@ COPY src/ src/
 COPY api/ api/
 COPY data/sender_registry_all.csv data/
 
+# The warm translation cache, so a non-English message that has been seen before
+# is scored without depending on a live translator. Both deep-translator
+# providers answer 429 from this instance (see src/pipeline/translate.py), so on
+# the server this file is the difference between a cached Hindi message scoring
+# normally and layer 1 abstaining on it. .dockerignore has the matching
+# negation; without it this COPY fails the build.
+COPY data/processed/translation_cache.json data/processed/
+
 # Only the five artifacts the pipeline loads. The rest of saved_models/ is 94 MB
 # of model bake-off output (scripts 04-06) that nothing reads at runtime.
 COPY saved_models/TFIDF_SVM_v3.pkl saved_models/

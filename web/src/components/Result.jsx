@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { motion, useReducedMotion } from "motion/react";
 import {
   buildStages,
@@ -40,6 +41,7 @@ export function Result({ result, source, sourceReason }) {
         </h2>
 
         <SourceNote source={source} reason={sourceReason} />
+        <TranslationNote layer1={result.layer1_sms} />
 
         <div className="mt-6 grid gap-10 lg:grid-cols-[1fr_18rem] lg:gap-14">
           <div>
@@ -86,6 +88,57 @@ function SourceNote({ source, reason }) {
     <p className="rounded-md border border-warn/40 bg-warn-tint px-4 py-3 text-sm text-warn">
       Saved result. {reason}
     </p>
+  );
+}
+
+// Shown when the message was not in English. The original is always what the
+// person sees on the page above - it is their message - with the English the
+// model actually scored folded away behind a disclosure, because it is an
+// explanation of the verdict rather than part of it.
+//
+// A FAILED translation is reported here too, and in the same place. Layer 1
+// abstained on that message rather than scoring it as safe (see
+// src/pipeline/layer1_sms.py), and that is exactly the kind of thing a person
+// reading a verdict needs told, not quietly folded into a lower score.
+function TranslationNote({ layer1 }) {
+  const [open, setOpen] = useState(false);
+
+  if ((layer1?.note || "").includes("translation_failed")) {
+    return (
+      <p className="mt-4 rounded-md border border-warn/40 bg-warn-tint px-4 py-3 text-sm text-warn">
+        This message is in {layer1.detected_language} and could not be
+        translated, so the text was not scored. Treat the verdict below as
+        incomplete.
+      </p>
+    );
+  }
+
+  if (!layer1?.translation_used || !layer1.translated_text) return null;
+
+  return (
+    <div className="mt-4 rounded-md border border-rule bg-paper px-4 py-3 text-sm">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <p className="font-medium">Translated from {layer1.detected_language}</p>
+        <button
+          type="button"
+          onClick={() => setOpen((v) => !v)}
+          aria-expanded={open}
+          className="text-muted underline underline-offset-2"
+        >
+          {open ? "Hide English" : "Show English"}
+        </button>
+      </div>
+
+      {open && (
+        <div className="mt-3 border-t border-rule pt-3">
+          <p className="break-words">{layer1.translated_text}</p>
+          <p className="mt-2 text-xs text-muted">
+            This English translation is what the text model scored. Links and the
+            sender were read from your original message.
+          </p>
+        </div>
+      )}
+    </div>
   );
 }
 
