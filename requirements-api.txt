@@ -20,6 +20,12 @@ scikit-learn==1.4.2
 # --- text processing ---
 nltk==3.8.1
 
+# --- multilingual input (src/pipeline/translate.py) ---
+# Needed on the server, not just in development: layer 1 translates a Hindi,
+# Marathi or Gujarati message to English before scoring it, and without this
+# package every such message reports "translation_failed" and goes unscored.
+deep-translator==1.11.4
+
 # --- layer 2 fetches each URL live and parses its HTML ---
 requests==2.34.2
 beautifulsoup4==4.15.0

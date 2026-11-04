@@ -43,7 +43,7 @@ import textwrap
 from typing import Dict, List, Optional
 
 from . import extract as extraction
-from .layer1_sms import predict_sms
+from .layer1_sms import predict_sms_multilingual
 from .layer2_url import predict_urls, merge_results
 from .layer3_sender import STATUS_MISSING, STATUS_UNKNOWN, lookup_sender
 from .layer4_image import predict_images
@@ -297,10 +297,19 @@ def _score_text(body_text: str, usable_ocr: str, ocr_degraded: bool,
                            fusion layer's presence-flag and mean-imputation
                            logic, which was built for exactly this case.
 
-    With no images in play at all this returns predict_sms(body_text) unchanged,
-    so a text-only message is scored exactly as it was before layer 4 existed.
+    With no images in play at all this returns predict_sms_multilingual(body_text)
+    unchanged, so a text-only message is scored exactly as it was before layer 4
+    existed.
+
+    Both texts go through predict_sms_multilingual rather than predict_sms, and
+    that is the ONLY place the translation step is wired in. It covers the body
+    and the OCR text in one move, because by here they are both just text headed
+    for the same SVM: a screenshot of a Gujarati bank SMS needs translating for
+    exactly the reason the typed version does. An English message takes the same
+    path it always did - predict_sms_multilingual detects Latin script and calls
+    straight through with no network call.
     """
-    body = predict_sms(body_text)
+    body = predict_sms_multilingual(body_text)
 
     if not images_present:
         return body
@@ -337,7 +346,7 @@ def _score_text(body_text: str, usable_ocr: str, ocr_degraded: bool,
 
         return result
 
-    ocr = predict_sms(usable_ocr)
+    ocr = predict_sms_multilingual(usable_ocr)
 
     body_prob = body["smish_probability"]
     ocr_prob = ocr["smish_probability"]

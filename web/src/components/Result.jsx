@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { motion, useReducedMotion } from "motion/react";
 import {
   buildStages,
@@ -7,6 +8,12 @@ import {
   scoredStageCount,
   unscoredStages,
 } from "../lib/view.js";
+import {
+  languageName,
+  useLanguage,
+  verdictGuidance,
+  verdictLabel,
+} from "../lib/i18n.js";
 
 // One orchestrated sequence: the three stages land in turn, then the verdict.
 // The step is the only motion on the page that is not a response to a click.
@@ -20,6 +27,7 @@ const TONE = {
 
 export function Result({ result, source, sourceReason }) {
   const reduce = useReducedMotion();
+  const { t } = useLanguage();
   const verdict = buildVerdict(result);
   const stages = buildStages(result);
   const tone = TONE[verdict.tone];
@@ -36,10 +44,11 @@ export function Result({ result, source, sourceReason }) {
     <section id="result" aria-labelledby="result-heading" className="border-t border-rule bg-surface">
       <div className="mx-auto max-w-5xl px-4 py-20 sm:px-6">
         <h2 id="result-heading" className="sr-only">
-          Result
+          {t("ui.resultHeading")}
         </h2>
 
         <SourceNote source={source} reason={sourceReason} />
+        <TranslationNote layer1={result.layer1_sms} />
 
         <div className="mt-6 grid gap-10 lg:grid-cols-[1fr_18rem] lg:gap-14">
           <div>
@@ -89,24 +98,85 @@ function SourceNote({ source, reason }) {
   );
 }
 
+// Shown when the message was not in English. The original is always what the
+// person sees first - it is their message - with the English the model actually
+// scored folded away behind a disclosure, because it is an explanation of the
+// verdict rather than part of it.
+//
+// A FAILED translation is reported here too, and in the same place. Layer 1
+// abstained on that message rather than scoring it as safe (see
+// src/pipeline/layer1_sms.py), and that is exactly the kind of thing a person
+// reading a verdict needs told, not quietly folded into a lower score.
+function TranslationNote({ layer1 }) {
+  const { t } = useLanguage();
+  const [open, setOpen] = useState(false);
+
+  const failed = (layer1?.note || "").includes("translation_failed");
+  if (failed) {
+    return (
+      <p className="mt-4 rounded-md border border-warn/40 bg-warn-tint px-4 py-3 text-sm text-warn">
+        {t("ui.translationFailed")}
+      </p>
+    );
+  }
+
+  if (!layer1?.translation_used || !layer1.translated_text) return null;
+
+  return (
+    <div className="mt-4 rounded-md border border-rule bg-paper px-4 py-3 text-sm">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <p className="font-medium">
+          {t("ui.translatedFrom", {
+            language: languageName(t, layer1.detected_language),
+          })}
+        </p>
+        <button
+          type="button"
+          onClick={() => setOpen((v) => !v)}
+          aria-expanded={open}
+          className="text-muted underline underline-offset-2"
+        >
+          {open ? t("ui.hideEnglish") : t("ui.showEnglish")}
+        </button>
+      </div>
+
+      {open && (
+        <div className="mt-3 border-t border-rule pt-3">
+          <p className="break-words">{layer1.translated_text}</p>
+          <p className="mt-2 text-xs text-muted">{t("ui.englishScoredNote")}</p>
+        </div>
+      )}
+    </div>
+  );
+}
+
 function VerdictBlock({ verdict, tone, stagesScored, total, unscored }) {
+  const { t } = useLanguage();
+  const guidance = verdictGuidance(t, verdict.label);
   return (
     <div className={`rounded-lg border ${tone.border} ${tone.tint} p-6`}>
-      <p className="text-sm font-medium text-muted">Verdict</p>
+      <p className="text-sm font-medium text-muted">{t("ui.verdictHeading")}</p>
       <h3 className={`mt-2 font-display text-3xl leading-tight font-medium ${tone.text}`}>
-        {verdict.label}
+        {verdictLabel(t, verdict.label)}
       </h3>
 
-      <p className="mt-5 text-sm text-muted">Phishing score</p>
+      {guidance && (
+        <div className="mt-4 border-t border-rule pt-4">
+          <p className="text-sm font-medium">{t("ui.whatToDo")}</p>
+          <p className="mt-1 text-sm">{guidance}</p>
+        </div>
+      )}
+
+      <p className="mt-5 text-sm text-muted">{t("ui.phishingScore")}</p>
       <p className="font-display text-4xl font-medium tabular-nums">{verdict.score.toFixed(2)}</p>
       <ScoreBar value={verdict.score} barClass={tone.bar} />
 
       <dl className="mt-6 grid grid-cols-2 gap-x-4 gap-y-3 text-sm">
-        <dt className="text-muted">Confidence</dt>
+        <dt className="text-muted">{t("ui.confidence")}</dt>
         <dd className="text-right font-medium capitalize">{verdict.confidence}</dd>
-        <dt className="text-muted">Stages scored</dt>
+        <dt className="text-muted">{t("ui.stagesScored")}</dt>
         <dd className="text-right font-medium tabular-nums">
-          {stagesScored} of {total}
+          {t("ui.stagesScoredOf", { scored: stagesScored, total })}
         </dd>
       </dl>
 
@@ -121,7 +191,7 @@ function VerdictBlock({ verdict, tone, stagesScored, total, unscored }) {
 
       {unscored.length > 0 && (
         <div className="mt-5 border-t border-rule pt-4 text-sm">
-          <p className="font-medium">Not scored</p>
+          <p className="font-medium">{t("ui.notScored")}</p>
           <ul className="mt-2 space-y-1 text-muted">
             {unscored.map((s) => (
               <li key={s.number}>
@@ -138,13 +208,14 @@ function VerdictBlock({ verdict, tone, stagesScored, total, unscored }) {
 }
 
 function StageRow({ stage }) {
+  const { t } = useLanguage();
   return (
     <div className="grid gap-x-8 gap-y-3 md:grid-cols-[12rem_1fr]">
       <div>
         <p className="text-sm font-medium text-muted">Stage {stage.number}</p>
         <h3 className="mt-1 text-lg font-semibold">{stage.name}</h3>
         <p className={`mt-2 text-sm font-medium ${stage.scored ? "text-ink" : "text-muted"}`}>
-          {stage.scored ? "Scored" : "Not scored"}
+          {stage.scored ? t("ui.scored") : t("ui.notScored")}
         </p>
       </div>
 
@@ -307,6 +378,7 @@ function Rules({ rules }) {
 }
 
 function Arithmetic({ result, verdict }) {
+  const { t } = useLanguage();
   const rows = explanationRows(result);
   return (
     <div>
@@ -346,7 +418,7 @@ function Arithmetic({ result, verdict }) {
           <tr className="font-medium">
             <td className="py-3">Final score</td>
             <td className="py-3 text-right">{rows.final.toFixed(3)}</td>
-            <td className="py-3 text-right">{verdict.label}</td>
+            <td className="py-3 text-right">{verdictLabel(t, verdict.label)}</td>
           </tr>
         </tbody>
       </table>

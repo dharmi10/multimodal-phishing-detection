@@ -4,6 +4,7 @@ import { Analyzer } from "./components/Analyzer.jsx";
 import { Result } from "./components/Result.jsx";
 import { InstallButton } from "./components/InstallButton.jsx";
 import { SharePage } from "./components/SharePage.jsx";
+import { LanguageProvider, LOCALES, useLanguage } from "./lib/i18n.js";
 
 // Two entry points, not two pages: the form, and /share, where Android's share
 // sheet drops a message from another app. The path is read once at startup
@@ -20,13 +21,15 @@ export default function App() {
   return <Home />;
 }
 
+// The provider wraps the Shell rather than each page, so the selector in the
+// header and the result below it read the same locale, and /share gets it too.
 function Shell({ apiLive = null, children }) {
   return (
-    <>
+    <LanguageProvider>
       <Header apiLive={apiLive} />
       <main>{children}</main>
       <Footer />
-    </>
+    </LanguageProvider>
   );
 }
 
@@ -86,18 +89,43 @@ function Home() {
 }
 
 function Header({ apiLive }) {
+  const { t } = useLanguage();
   return (
     <header className="sticky top-0 z-10 border-b border-rule bg-paper/90 backdrop-blur">
       <div className="mx-auto flex max-w-5xl items-center justify-between gap-4 px-4 py-4 sm:px-6">
         <a href="#top" className="font-display text-xl font-medium tracking-tight">
-          Smishing Check
+          {t("ui.appName")}
         </a>
         <nav aria-label="Page sections" className="flex items-center gap-3 text-sm sm:gap-5">
           <StatusPill apiLive={apiLive} />
+          <LanguageSelect />
           <InstallButton />
         </nav>
       </div>
     </header>
+  );
+}
+
+// A plain <select>. On a phone that is the OS language picker, which already
+// renders every script correctly and is the control people know - a custom
+// dropdown would be more code and less familiar.
+function LanguageSelect() {
+  const { locale, setLocale, t } = useLanguage();
+  return (
+    <label className="flex items-center gap-2">
+      <span className="sr-only">{t("ui.languageLabel")}</span>
+      <select
+        value={locale}
+        onChange={(e) => setLocale(e.target.value)}
+        className="rounded-md border border-rule bg-paper px-2 py-1 text-sm"
+      >
+        {LOCALES.map((l) => (
+          <option key={l.code} value={l.code}>
+            {l.name}
+          </option>
+        ))}
+      </select>
+    </label>
   );
 }
 
@@ -116,10 +144,11 @@ function StatusPill({ apiLive }) {
 }
 
 function Footer() {
+  const { t } = useLanguage();
   return (
     <footer className="border-t border-rule">
       <div className="mx-auto max-w-5xl px-4 py-10 text-sm text-muted sm:px-6">
-        <p>A low score does not make a message safe. If a message asks for money or codes, call the organisation on a number you already have.</p>
+        <p>{t("ui.footerNote")}</p>
       </div>
     </footer>
   );

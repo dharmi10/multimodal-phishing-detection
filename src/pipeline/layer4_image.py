@@ -57,7 +57,13 @@ CACHE_PATH = PROJECT_ROOT / "data" / "processed" / "l4_image_cache.json"
 # 4: per-image results gained "ocr_lines". A version 3 entry has only the
 #    flattened ocr_text, and a cache hit is served verbatim, so a cached
 #    screenshot would come back with no line structure and no sender header.
-CACHE_VERSION = "4"
+# 5: OCR now runs with the Indic language packs (eng+hin+mar+guj) rather than
+#    English alone. Every version 4 entry was decoded English-only, so a cached
+#    Hindi or Gujarati screenshot would be served with whatever the English pack
+#    made of its text - and served silently, which is the worst version of it:
+#    the image looks decoded and the translation step gets nothing real to work
+#    with.
+CACHE_VERSION = "5"
 
 
 @lru_cache(maxsize=1)

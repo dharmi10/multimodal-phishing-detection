@@ -1,0 +1,55 @@
+{
+  "version": "1",
+  "entries": {
+    "a3f70136d3e5ce3db65431e46a471f463acad2d439eaeeda20121ab0b7445646": {
+      "translated": "Your SBI account will be closed",
+      "provider": "mymemory",
+      "source_code": null
+    },
+    "39ae0d93302bd4e0cb4da1b8321e822fd53916d135d9c0f999f951f6f911fb6c": {
+      "translated": "Your SBI account has been suspended. Complete KYC immediately:",
+      "provider": "mymemory",
+      "source_code": null
+    },
+    "4840a15d5cbba17d087a32b6bdbe0bbd866ea00bca5e65270ea25d2767aa5e65": {
+      "translated": "Congratulations! You have won Rs 25,00,000. Click here to get your reward:",
+      "provider": "mymemory",
+      "source_code": null
+    },
+    "d5d2b6384d8aba17faa22d36eac083e2b870d6223d1a36a1df9ba74d863dc491": {
+      "translated": "Your HDFC Bank OTP is 724193. Valid for 10 minutes. Do not share it with anyone.",
+      "provider": "mymemory",
+      "source_code": null
+    },
+    "25d01198a53b3b04bda8e07ab4d1fa94315229dba15d16ff0a69a5ccdd92516c": {
+      "translated": "You are about to close your bank account. Update hot tub KYC:",
+      "provider": "mymemory",
+      "source_code": null
+    },
+    "e3d4fbafde020c801c79f3ed402738afbf8399a8b2b0ce2db7ace41b86be894f": {
+      "translated": "You have earned Rs 10 lakh. Claim Approach:",
+      "provider": "mymemory",
+      "source_code": null
+    },
+    "c84e1752832e780ea38d13449c880a222ab807968018b4f9d04688461a97611b": {
+      "translated": "Your order will be delivered tomorrow. Thank you for your use of our service.",
+      "provider": "mymemory",
+      "source_code": null
+    },
+    "d4fddda519e33734411ed38639cb7fafa97edfd58a55e3394d71065afe35c199": {
+      "translated": "Your SBI account has been closed. Update KYC immediately:",
+      "provider": "mymemory",
+      "source_code": null
+    },
+    "ffc33b7ff0c40478e736300cc7d1e7c070cad9e370b352141b565881fcb51201": {
+      "translated": "Congratulations! You have won 10 lakh rupees. Click here to receive the prize:",
+      "provider": "mymemory",
+      "source_code": null
+    },
+    "9901b4c8ad4bca695d8d88f1519cdb8cd97391b6400ebad645b7fc1e2a4f4f64": {
+      "translated": "Your order will be delivered tomorrow. Thank you for using our service.",
+      "provider": "mymemory",
+      "source_code": null
+    }
+  }
+}

@@ -1,0 +1,13 @@
+text,language,label
+"Your account has been suspended. Verify immediately at http://hdfc-secure-verify.tk/login",english,phishing
+"Congratulations! You have won Rs 25,00,000. Click here to claim your prize: win-prize.ga/claim",english,phishing
+"Your HDFC Bank OTP is 724193. Valid for 10 minutes. Do not share it with anyone.",english,legitimate
+"आपका SBI खाता निलंबित कर दिया गया है। तुरंत KYC पूरा करें: sbi-kyc-verify.tk/login",hindi,phishing
+"बधाई हो! आपने 25,00,000 रुपये जीते हैं। अपना इनाम पाने के लिए यहां क्लिक करें: win-prize.ga/claim",hindi,phishing
+"आपका HDFC बैंक OTP 724193 है। यह 10 मिनट के लिए वैध है। इसे किसी के साथ साझा न करें।",hindi,legitimate
+"तुमचे SBI खाते बंद करण्यात आले आहे. ताबडतोब KYC अपडेट करा: sbi-verify.tk/kyc",marathi,phishing
+"तुम्ही 10 लाख रुपयांचे बक्षीस जिंकले आहे. लगेच दावा करा: prize-claim.ga/win",marathi,phishing
+"तुमचा ऑर्डर उद्या वितरित केला जाईल. आमची सेवा वापरल्याबद्दल धन्यवाद.",marathi,legitimate
+"તમારું SBI ખાતું બંધ કરવામાં આવ્યું છે. તરત જ KYC અપડેટ કરો: sbi-verify.tk/kyc",gujarati,phishing
+"અભિનંદન! તમે 10 લાખ રૂપિયા જીત્યા છે. ઇનામ મેળવવા માટે અહીં ક્લિક કરો: win-prize.ga/claim",gujarati,phishing
+"તમારો ઓર્ડર આવતીકાલે વિતરિત કરવામાં આવશે. અમારી સેવા વાપરવા બદલ આભાર.",gujarati,legitimate

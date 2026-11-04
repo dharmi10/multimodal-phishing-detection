@@ -8,10 +8,20 @@
 FROM python:3.10-slim
 
 # libgomp1 is scikit-learn's OpenMP runtime, absent from the slim base image.
+#
+# The three tesseract-ocr-* packs are the Indic language data for layer 4.
+# tesseract-ocr alone ships English only, and reading a Devanagari screenshot
+# with the English pack does not fail - it returns garbage that looks like a
+# successful decode. src/stage4_image/decode.py falls back to English with a
+# warning when they are absent, so an image built without them degrades rather
+# than breaks.
 RUN apt-get update && apt-get install -y --no-install-recommends \
         libzbar0 \
         tesseract-ocr \
         libgomp1 \
+        tesseract-ocr-hin \
+        tesseract-ocr-mar \
+        tesseract-ocr-guj \
     && rm -rf /var/lib/apt/lists/*
 
 WORKDIR /app
