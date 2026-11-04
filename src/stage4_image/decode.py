@@ -89,16 +89,6 @@ OCR_LANGS_ENV = "OCR_LANGS"
 DEFAULT_OCR_LANGS = "eng+hin+mar+guj"
 FALLBACK_OCR_LANGS = "eng"
 
-# Below this many tokens, the English read is thin enough to be worth a second
-# pass with the other scripts loaded. It mirrors the caller's MIN_OCR_TOKENS
-# floor (src/stage4_image/features.py) on purpose: at or above it the English
-# text is already good enough for the caller to use, so a second read has
-# nothing to win and the scripts it would load can only cost accuracy. Kept as
-# its own constant rather than imported, because "should I try another script"
-# and "is this text too damaged to trust" are different questions that happen
-# to share a number today.
-OCR_ESCALATE_BELOW_TOKENS = 20
-
 # Set once, the first time a language pack turns out to be missing, so the
 # warning is printed once per process rather than once per image.
 _ocr_lang_warning_shown = False
@@ -107,14 +97,7 @@ _ocr_lang_warning_shown = False
 # Runs of 1-2 characters are dropped because OCR noise on a damaged image
 # produces them by the dozen ("l", "rn", "0"), which would mask exactly the
 # collapse this count exists to detect.
-#
-# Devanagari (U+0900-U+097F) and Gujarati (U+0A80-U+0AFF) count as alphanumeric
-# here, and leaving them out was a silent hole: a perfectly clean Hindi
-# screenshot scored ZERO tokens, landed under the caller's floor, and had its
-# text discarded as "degraded" before the translation step ever saw it. An
-# unreadable image and an image written in another script are not the same
-# thing, and only one of them is a reason to throw the text away.
-TOKEN_PATTERN = re.compile(r"[A-Za-z0-9ऀ-ॿ઀-૿]{3,}")
+TOKEN_PATTERN = re.compile(r"[A-Za-z0-9]{3,}")
 
 
 def count_tokens(text: str) -> int:
@@ -273,22 +256,6 @@ def _ocr(image: Any) -> Tuple[str, float, List[str]]:
     """
     Run OCR and return (text, mean_word_confidence, lines).
 
-    English FIRST, other scripts only if English came up short.
-
-    Reading every image with "eng+hin+mar+guj" in one pass looked like the
-    obvious way to support four languages and it measurably damaged English.
-    Tesseract picks each glyph from the union of every loaded script, so with
-    the Indic packs loaded an English screenshot came back with "Sender ID" as
-    "Sender 10" and "Up to 5 images" as "Up to ક images" - a Gujarati letter
-    substituted for a digit. English screenshots are the common case, so that
-    is a regression paid on almost every image to help a few.
-
-    So: read it as English, and escalate to the full language list only when
-    the English read is thin enough that there is plainly something it could
-    not read. The second read wins only if it finds strictly MORE tokens, which
-    is what a genuinely non-English image produces and what a misfiring second
-    read does not.
-
     image_to_data rather than image_to_string, because the per-word confidence
     is the whole point: a blurry photo that OCRs into plausible-looking garbage
     and a clean screenshot both produce a string, and only the confidence tells
@@ -308,19 +275,7 @@ def _ocr(image: Any) -> Tuple[str, float, List[str]]:
     """
     _configure_tesseract()
 
-    english = _read_with(image, FALLBACK_OCR_LANGS)
-
-    langs = ocr_languages()
-    if langs == FALLBACK_OCR_LANGS or count_tokens(english[0]) >= OCR_ESCALATE_BELOW_TOKENS:
-        return english
-
-    other = _read_with(image, langs)
-    return other if count_tokens(other[0]) > count_tokens(english[0]) else english
-
-
-def _read_with(image: Any, langs: str) -> Tuple[str, float, List[str]]:
-    """One OCR pass in `langs`, parsed into (text, mean confidence, lines)."""
-    data = _image_to_data(image, langs)
+    data = _image_to_data(image, ocr_languages())
 
     texts = data.get("text", [])
     confs = data.get("conf", [])
