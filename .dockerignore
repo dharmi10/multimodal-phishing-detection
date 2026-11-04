@@ -22,6 +22,12 @@ run_pipeline.py
 
 data/
 !data/sender_registry_all.csv
+# The warm translation cache (Dockerfile COPYs it). Without this negation the
+# COPY fails and the whole build dies - which is exactly what happened, and it
+# is a quiet failure from the outside: Render keeps serving the PREVIOUS image,
+# so the service stays up and healthy while none of the pushed changes are
+# actually live. Any new COPY out of data/ needs its own line here.
+!data/processed/translation_cache.json
 
 saved_models/
 !saved_models/TFIDF_SVM_v3.pkl
