@@ -137,3 +137,36 @@ export function explanationRows(result) {
     final: e.arithmetic.score,
   };
 }
+
+// The plain explanation, read off the result's own `plain` section.
+//
+// Nothing is reworded here. src/pipeline/advice.py writes the sentences, on the
+// server, because they are translated and read aloud there too - a second
+// wording on this side would be the one the audio does not match.
+//
+// A result from before `plain` existed - a cached sample in a browser, say -
+// returns null, and the page shows the technical view alone rather than an
+// empty card.
+export function buildPlain(result) {
+  const p = result.plain;
+  if (!p || !p.headline) return null;
+  return {
+    tone: p.tone,
+    headline: p.headline,
+    why: p.why ?? [],
+    redFlags: p.red_flags ?? [],
+    crossVerify: p.cross_verify ?? null,
+    whatToDo: p.what_to_do ?? [],
+    confidence: p.confidence ?? null,
+    narration: p.narration ?? null,
+  };
+}
+
+// The plain explanation's own tone, mapped to the page's colour tokens. Its
+// vocabulary is scam/safe/unsure rather than the label's, because it is a
+// judgement about what to tell a reader and not a verdict string.
+export function plainTone(tone) {
+  if (tone === "scam") return "risk";
+  if (tone === "safe") return "ok";
+  return "warn";
+}

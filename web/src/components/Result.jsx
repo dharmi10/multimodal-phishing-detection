@@ -1,13 +1,16 @@
 import { useState } from "react";
 import { motion, useReducedMotion } from "motion/react";
 import {
+  buildPlain,
   buildStages,
   buildVerdict,
   explanationRows,
   percent,
+  plainTone,
   scoredStageCount,
   unscoredStages,
 } from "../lib/view.js";
+import { PlainExplanation } from "./PlainExplanation.jsx";
 
 // One orchestrated sequence: the three stages land in turn, then the verdict.
 // The step is the only motion on the page that is not a response to a click.
@@ -23,6 +26,7 @@ export function Result({ result, source, sourceReason }) {
   const reduce = useReducedMotion();
   const verdict = buildVerdict(result);
   const stages = buildStages(result);
+  const plain = buildPlain(result);
   const tone = TONE[verdict.tone];
   const reveal = (delay) =>
     reduce
@@ -42,6 +46,15 @@ export function Result({ result, source, sourceReason }) {
 
         <SourceNote source={source} reason={sourceReason} />
         <TranslationNote layer1={result.layer1_sms} />
+
+        {/* First on the page, deliberately. The breakdown below it is the
+            evidence and it is unchanged; this is the answer, and a reader who
+            stops here has still been told the thing that matters. */}
+        {plain && (
+          <motion.div {...reveal(0)} className="mt-6">
+            <PlainExplanation plain={plain} tone={plainTone(plain.tone)} />
+          </motion.div>
+        )}
 
         <div className="mt-6 grid gap-10 lg:grid-cols-[1fr_18rem] lg:gap-14">
           <div>

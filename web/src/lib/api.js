@@ -126,3 +126,80 @@ async function fromCache(sender, text, files, reason) {
     { offline: true },
   );
 }
+
+// --- The spoken explanation ------------------------------------------------
+// Separate from analyze() and deliberately so: nothing here is on the path to a
+// verdict. A failure means the audio button does not work, and the written
+// explanation on the page is unaffected, so every failure below resolves to a
+// value the UI can render rather than throwing.
+
+// Synthesis is a translation plus a TTS call, both to free endpoints, on a
+// server that may be waking up. Long enough to survive that, well short of the
+// analyze timeout, because a person waiting to hear something will give up long
+// before two minutes.
+const SPEAK_TIMEOUT_MS = 45000;
+
+let languagesPromise = null;
+
+// The fallback list is English alone. It is what lets the picker render at all
+// when the API is unreachable, and English is the one language the page is
+// already written in, so offering it promises nothing new.
+const ENGLISH_ONLY = {
+  languages: [
+    { code: "en", name: "English", native: "English", spoken: true, voice_is_approximate: false },
+  ],
+  default: "en",
+};
+
+export function loadLanguages() {
+  if (!languagesPromise) {
+    languagesPromise = fetch(`${API_BASE}/api/languages`, {
+      signal: AbortSignal.timeout(HEALTH_TIMEOUT_MS),
+    })
+      .then((r) => {
+        if (!r.ok) throw new Error(`languages ${r.status}`);
+        return r.json();
+      })
+      .catch(() => ENGLISH_ONLY);
+  }
+  return languagesPromise;
+}
+
+export async function speak({ narration, language }) {
+  const form = new FormData();
+  form.append("narration", narration);
+  form.append("language", language);
+
+  let response;
+  try {
+    response = await fetch(`${API_BASE}/api/speak`, {
+      method: "POST",
+      body: form,
+      signal: AbortSignal.timeout(SPEAK_TIMEOUT_MS),
+    });
+  } catch {
+    return { ok: false, reason: "unreachable" };
+  }
+
+  if (!response.ok) return { ok: false, reason: "failed" };
+
+  const data = await response.json().catch(() => null);
+  if (!data) return { ok: false, reason: "failed" };
+
+  // The server answers 200 with ok false when it could not translate - a free
+  // endpoint rate-limiting is an expected outcome, not an error - so the body
+  // is what decides, not the status.
+  return data;
+}
+
+// An MP3, base64 in JSON, turned into something <audio> can play.
+//
+// A blob URL rather than a data: URI because these run to ~700 KB: Safari has
+// historically refused long data: URIs in a media element, and a blob can be
+// revoked when the player is replaced, which a data: URI cannot.
+export function audioUrl(base64) {
+  const binary = atob(base64);
+  const bytes = new Uint8Array(binary.length);
+  for (let i = 0; i < binary.length; i += 1) bytes[i] = binary.charCodeAt(i);
+  return URL.createObjectURL(new Blob([bytes], { type: "audio/mpeg" }));
+}
