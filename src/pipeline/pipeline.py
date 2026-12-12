@@ -9,6 +9,8 @@ Flow:
         -> layer 1: SMS text model       -> smish_probability
         -> layer 3: sender reputation    -> sender_phish_score
         -> fusion:  combine 3 scores     -> final verdict + explanation
+        -> advice:  reword the verdict   -> plain explanation, red flags,
+                                            what to do (decides nothing)
 
 Layer 4 is a decoder, not a fourth opinion. What it finds is routed into the
 layers that already know how to score it:
@@ -43,6 +45,7 @@ import textwrap
 from typing import Dict, List, Optional
 
 from . import extract as extraction
+from .advice import plain_explanation
 from .layer1_sms import predict_sms_multilingual
 from .layer2_url import predict_urls, merge_results
 from .layer3_sender import STATUS_MISSING, STATUS_UNKNOWN, lookup_sender
@@ -118,7 +121,7 @@ def analyze_message(message: Message) -> dict:
     layer3 = lookup_sender(sender_id)
     fusion = fuse(layer1, layer2, layer3)
 
-    return {
+    result = {
         "input": {
             "raw": parts["raw"],
             "sender_id": sender_id,
@@ -135,6 +138,13 @@ def analyze_message(message: Message) -> dict:
         "layer4_image": layer4,
         "fusion": fusion,
     }
+
+    # Last, and from the finished result rather than from the layers directly,
+    # because it is a rewording of the verdict and not a part of reaching it.
+    # Nothing above this line can see it, which is what keeps it unable to
+    # change any score - see advice.py.
+    result["plain"] = plain_explanation(result)
+    return result
 
 
 def analyze_sms(raw_sms: str, sender_id: str = None) -> dict:
