@@ -83,13 +83,15 @@ def predict_sms(text: str) -> dict:
 
 def predict_sms_multilingual(text: str) -> dict:
     """
-    Score one SMS body in any of the four supported languages.
+    Score one SMS body in any supported language.
 
     English (and anything else in Latin script, romanized Hinglish included)
-    goes straight to predict_sms, unchanged and with no network call. Hindi,
-    Marathi and Gujarati are translated to English first and the ENGLISH text is
-    what the SVM scores. The model and the vectoriser are untouched - this is a
-    translate-then-score wrapper, not a second classifier.
+    goes straight to predict_sms, unchanged and with no network call. A message
+    in any other script - every scheduled language of India is covered, see
+    translate.SCRIPT_RANGES - is translated to English first and the ENGLISH
+    text is what the SVM scores. The model and the vectoriser are untouched:
+    this is a translate-then-score wrapper, not a second classifier, which is
+    why a new language costs no training data and no retrain.
 
     Every result carries the five language fields on top of predict_sms's own
     keys, so a caller never has to ask whether translation happened:
@@ -101,7 +103,7 @@ def predict_sms_multilingual(text: str) -> dict:
     predict_sms uses for text that cleaned down to nothing - label None,
     smish_probability None - with "translation_failed" in the note. That is the
     one rule in here worth stating twice: the untranslated text must never be
-    scored as a fallback. Devanagari and Gujarati characters are stripped by
+    scored as a fallback. Every non-Latin character is stripped by
     clean_pipeline, so the message would reach the SVM as a handful of stray
     Latin fragments, come back looking like calm ordinary text, and a dropped
     network request would have become a false negative. Abstaining hands the

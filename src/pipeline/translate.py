@@ -1,13 +1,24 @@
 r"""
 Translation step — non-Latin-script messages, on their way to layer 1.
 
-Layer 1 is an English TF-IDF + SVM. Nothing here retrains it; a Hindi, Marathi
-or Gujarati message is translated to English first and the ENGLISH text is what
-gets scored. That is the whole design: translate, then score.
+Layer 1 is an English TF-IDF + SVM. Nothing here retrains it; a message in any
+other language is translated to English first and the ENGLISH text is what gets
+scored. That is the whole design: translate, then score.
+
+Coverage is every scheduled language of India, which is a consequence of the
+design rather than a feature added to it: the model is never told which language
+a message was in, so adding one costs a Unicode block in SCRIPT_RANGES and a
+display label, never a retrain. The thirteen blocks in SCRIPT_RANGES cover all
+22 of them; the languages that share a block (Hindi and Marathi, Bengali and
+Assamese, Urdu and Kashmiri and Sindhi) are told apart by what the translator
+reports detecting, not by their characters - see _language_for_script.
+
+Romanized text - Hinglish and its equivalent in every other language - is Latin
+script and goes straight to layer 1 untranslated. See detect_script.
 
 Why it was needed at all: src/preprocessing/clean_text.py strips every
-character outside [a-zA-Z0-9\s], so a Devanagari or Gujarati message arrives at
-the SVM as whatever Latin fragments it happened to contain. A Hindi KYC phish
+character outside [a-zA-Z0-9\s], so a message in any non-Latin script arrives
+at the SVM as whatever Latin fragments it happened to contain. A Hindi KYC phish
 cleaned down to "sbi kyc sbi kyc verify tk login", scored 0.34, and came out
 LEGITIMATE - a false negative produced by the cleaning step, not by the model.
 
@@ -75,14 +86,51 @@ DEFAULT_TIMEOUT = 5.0
 MYMEMORY_MAX_CHARS = 500
 
 # --- Script ranges ---------------------------------------------------------
-# Hindi and Marathi share the Devanagari block, so the script alone cannot tell
-# them apart - see _language_for_script.
-DEVANAGARI = (0x0900, 0x097F)
-GUJARATI = (0x0A80, 0x0AFF)
+# One Unicode block per writing system used by the scheduled languages of
+# India. The block is what this module can see for itself; the LANGUAGE is a
+# separate question, because several languages share one script and nothing in
+# the characters distinguishes them (Hindi and Marathi are both Devanagari,
+# Bengali and Assamese share one block, Urdu and Kashmiri both use the Arabic
+# block). See _language_for_script for how that is resolved.
+#
+# Ranges are the primary blocks only. The Devanagari Extended, Vedic Extensions
+# and Arabic Supplement blocks are deliberately left out: they carry historical
+# and liturgical characters that do not appear in an SMS, and every character
+# that does appear in one is in the primary block.
+SCRIPT_RANGES = {
+    "devanagari": (0x0900, 0x097F),
+    "bengali": (0x0980, 0x09FF),
+    "gurmukhi": (0x0A00, 0x0A7F),
+    "gujarati": (0x0A80, 0x0AFF),
+    "odia": (0x0B00, 0x0B7F),
+    "tamil": (0x0B80, 0x0BFF),
+    "telugu": (0x0C00, 0x0C7F),
+    "kannada": (0x0C80, 0x0CFF),
+    "malayalam": (0x0D00, 0x0D7F),
+    "sinhala": (0x0D80, 0x0DFF),
+    "arabic": (0x0600, 0x06FF),
+    "meetei_mayek": (0xABC0, 0xABFF),
+    "ol_chiki": (0x1C50, 0x1C7F),
+}
+
+# Kept as module constants because callers and tests refer to them by name.
+DEVANAGARI = SCRIPT_RANGES["devanagari"]
+GUJARATI = SCRIPT_RANGES["gujarati"]
 
 SCRIPT_LATIN = "latin"
 SCRIPT_DEVANAGARI = "devanagari"
 SCRIPT_GUJARATI = "gujarati"
+SCRIPT_BENGALI = "bengali"
+SCRIPT_GURMUKHI = "gurmukhi"
+SCRIPT_ODIA = "odia"
+SCRIPT_TAMIL = "tamil"
+SCRIPT_TELUGU = "telugu"
+SCRIPT_KANNADA = "kannada"
+SCRIPT_MALAYALAM = "malayalam"
+SCRIPT_SINHALA = "sinhala"
+SCRIPT_ARABIC = "arabic"
+SCRIPT_MEETEI_MAYEK = "meetei_mayek"
+SCRIPT_OL_CHIKI = "ol_chiki"
 
 LANG_ENGLISH = "English"
 LANG_HINDI = "Hindi"
@@ -93,29 +141,101 @@ LANG_GUJARATI = "Gujarati"
 # a visible wrong answer, and the two score identically either way.
 LANG_HINDI_OR_MARATHI = "Hindi/Marathi"
 
+# The label to show for a script when no provider reported a language. A script
+# written by exactly one scheduled language names that language outright; a
+# shared script names the candidates, for the same reason Devanagari does.
+_SCRIPT_LANGUAGE = {
+    SCRIPT_DEVANAGARI: LANG_HINDI_OR_MARATHI,
+    SCRIPT_GUJARATI: LANG_GUJARATI,
+    SCRIPT_BENGALI: "Bengali/Assamese",
+    SCRIPT_GURMUKHI: "Punjabi",
+    SCRIPT_ODIA: "Odia",
+    SCRIPT_TAMIL: "Tamil",
+    SCRIPT_TELUGU: "Telugu",
+    SCRIPT_KANNADA: "Kannada",
+    SCRIPT_MALAYALAM: "Malayalam",
+    SCRIPT_SINHALA: "Sinhala",
+    SCRIPT_ARABIC: "Urdu/Kashmiri/Sindhi",
+    SCRIPT_MEETEI_MAYEK: "Manipuri",
+    SCRIPT_OL_CHIKI: "Santali",
+}
+
 # The source code to ask a provider for, per script. The two deep-translator
 # providers do NOT take the same codes, which is a thing to get wrong exactly
 # once: Google wants a bare ISO code, MyMemory insists on a locale ("hi" is
 # rejected outright with LanguageNotSupportedException, "hi-IN" is accepted).
+#
+# Only the FALLBACK providers need these. GoogleTranslator is asked with
+# source="auto" and gtx with sl=auto, so both handle a script absent from this
+# table; a script with no MyMemory locale simply skips that one provider and
+# goes on to gtx, rather than failing.
 _SOURCE_CODE = {
     SCRIPT_DEVANAGARI: "hi",
     SCRIPT_GUJARATI: "gu",
+    SCRIPT_BENGALI: "bn",
+    SCRIPT_GURMUKHI: "pa",
+    SCRIPT_ODIA: "or",
+    SCRIPT_TAMIL: "ta",
+    SCRIPT_TELUGU: "te",
+    SCRIPT_KANNADA: "kn",
+    SCRIPT_MALAYALAM: "ml",
+    SCRIPT_SINHALA: "si",
+    SCRIPT_ARABIC: "ur",
+    SCRIPT_MEETEI_MAYEK: "mni",
+    SCRIPT_OL_CHIKI: "sat",
 }
 
 _MYMEMORY_SOURCE = {
     SCRIPT_DEVANAGARI: "hi-IN",
     SCRIPT_GUJARATI: "gu-IN",
+    SCRIPT_BENGALI: "bn-IN",
+    SCRIPT_GURMUKHI: "pa-IN",
+    SCRIPT_ODIA: "or-IN",
+    SCRIPT_TAMIL: "ta-IN",
+    SCRIPT_TELUGU: "te-IN",
+    SCRIPT_KANNADA: "kn-IN",
+    SCRIPT_MALAYALAM: "ml-IN",
+    SCRIPT_SINHALA: "si-LK",
+    SCRIPT_ARABIC: "ur-PK",
+    # Manipuri and Santali have no MyMemory locale. Left out on purpose: an
+    # invented code raises LanguageNotSupportedException on every message in
+    # that language, which costs a provider attempt and a timeout for nothing.
 }
 
 # MyMemory's own code for English; plain "en" is not in its table either.
 MYMEMORY_TARGET = "en-GB"
 
 # A provider's own language code, mapped back to the label shown to a person.
+# This is the only thing that can name a language exactly rather than by its
+# script, so it covers every scheduled language, including the ones whose
+# script is shared and the ones (Konkani, Maithili, Dogri, Bodo, Sanskrit,
+# Nepali) that would otherwise be reported as "Hindi/Marathi".
 _CODE_TO_LANGUAGE = {
     "hi": LANG_HINDI,
     "mr": LANG_MARATHI,
     "gu": LANG_GUJARATI,
     "en": LANG_ENGLISH,
+    "bn": "Bengali",
+    "as": "Assamese",
+    "pa": "Punjabi",
+    "or": "Odia",
+    "ta": "Tamil",
+    "te": "Telugu",
+    "kn": "Kannada",
+    "ml": "Malayalam",
+    "si": "Sinhala",
+    "ur": "Urdu",
+    "ks": "Kashmiri",
+    "sd": "Sindhi",
+    "ne": "Nepali",
+    "sa": "Sanskrit",
+    "kok": "Konkani",
+    "mai": "Maithili",
+    "doi": "Dogri",
+    "brx": "Bodo",
+    "mni": "Manipuri",
+    "mni-Mtei": "Manipuri",
+    "sat": "Santali",
 }
 
 PROVIDER_CACHE = "cache"
@@ -141,31 +261,39 @@ def timeout_seconds() -> float:
 
 def detect_script(text: str) -> str:
     """
-    Which script `text` is written in: devanagari, gujarati, or latin.
+    Which script `text` is written in: one of SCRIPT_RANGES's keys, or latin.
 
-    Decided by counting characters in each block and taking the larger, not by
+    Decided by counting characters in each block and taking the largest, not by
     first match. A real message mixes scripts constantly - an English bank name
     or a rupee amount inside a Hindi sentence, "KYC" written in Latin - and the
     script carrying the bulk of the text is the one that needs translating.
 
-    Latin is the default rather than a match of its own, so romanized Hinglish
-    ("aapka account band ho jayega") lands there and goes straight to layer 1
-    untranslated, which is what the English model was already scoring.
+    Latin is the default rather than a match of its own, so romanized text in
+    any of these languages ("aapka account band ho jayega", "ungal kanakku
+    mudakkappadum") lands there and goes straight to layer 1 untranslated, which
+    is what the English model was already scoring. Romanized Indian-language SMS
+    is extremely common and this is the deliberate choice for it: a translator
+    handed romanized text returns it near-verbatim, so the round trip would buy
+    nothing and cost a network call on every such message.
+
+    Ties go to whichever script SCRIPT_RANGES lists first. A tie only happens on
+    a message that is half one script and half another, where either answer is
+    as defensible as the other; what matters is that the choice is stable.
     """
     if not isinstance(text, str):
         return SCRIPT_LATIN
 
-    devanagari = gujarati = 0
+    counts = {}
     for char in text:
         code = ord(char)
-        if DEVANAGARI[0] <= code <= DEVANAGARI[1]:
-            devanagari += 1
-        elif GUJARATI[0] <= code <= GUJARATI[1]:
-            gujarati += 1
+        for script, (low, high) in SCRIPT_RANGES.items():
+            if low <= code <= high:
+                counts[script] = counts.get(script, 0) + 1
+                break
 
-    if not devanagari and not gujarati:
+    if not counts:
         return SCRIPT_LATIN
-    return SCRIPT_DEVANAGARI if devanagari >= gujarati else SCRIPT_GUJARATI
+    return max(counts, key=lambda script: (counts[script], -list(SCRIPT_RANGES).index(script)))
 
 
 def _language_for_script(script: str, source_code: Optional[str] = None) -> str:
@@ -177,18 +305,23 @@ def _language_for_script(script: str, source_code: Optional[str] = None) -> str:
     reports it; deep-translator's GoogleTranslator returns the translated string
     and nothing else, and MyMemory is asked for a language rather than asked to
     detect one. So a message translated by either of the first two providers is
-    labelled "Hindi/Marathi", and one that reached gtx is named exactly.
+    named by its SCRIPT - exactly for a script only one language writes, and as
+    a list of candidates ("Hindi/Marathi", "Bengali/Assamese") for a shared one
+    - while one that reached gtx is named exactly.
+
+    An unrecognised code falls back to the script's own label rather than being
+    shown raw. The providers are unofficial endpoints and a code they return is
+    not a promise; "Hindi/Marathi" is a worse answer than "Maithili" but it is
+    never a wrong one, where printing "mai" at a person would be neither.
     """
     if source_code:
-        known = _CODE_TO_LANGUAGE.get(source_code.strip().lower())
+        known = _CODE_TO_LANGUAGE.get(source_code.strip())
+        if not known:
+            known = _CODE_TO_LANGUAGE.get(source_code.strip().lower())
         if known:
             return known
 
-    if script == SCRIPT_GUJARATI:
-        return LANG_GUJARATI
-    if script == SCRIPT_DEVANAGARI:
-        return LANG_HINDI_OR_MARATHI
-    return LANG_ENGLISH
+    return _SCRIPT_LANGUAGE.get(script, LANG_ENGLISH)
 
 
 def strip_urls(text: str) -> str:
@@ -433,8 +566,9 @@ def translate_for_scoring(text: str, use_cache: bool = True) -> Dict:
     Returns the five language fields the API exposes, plus `ok`/`reason` and the
     text to score:
 
-        detected_language    : "English" / "Hindi" / "Marathi" / "Hindi/Marathi"
-                               / "Gujarati"
+        detected_language    : the language label shown to a person - named
+                               exactly when a provider reported it ("Marathi"),
+                               or by script when none did ("Hindi/Marathi")
         original_text        : the text as it arrived
         translated_text      : the English text, or None when none was needed
         translation_used     : was a translation actually scored

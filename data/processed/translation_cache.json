@@ -60,6 +60,56 @@
       "translated": "Your order will be delivered tomorrow. Thank you for using our service.",
       "provider": "mymemory",
       "source_code": null
+    },
+    "d084bb6842e4d71881e3abb88f0bb877cb69963a898d54544b48b119e42183ae": {
+      "translated": "Dear Customer, Your SBI account will be closed today. Update KYC immediately:",
+      "provider": "mymemory",
+      "source_code": null
+    },
+    "55ca961f403bf677580beb6b902fe26a6039b6b953d2ec44b87b5719c8124f17": {
+      "translated": "A payment of Rs. 2,450 has been made from your account. For complaints, please contact 18002586161.",
+      "provider": "mymemory",
+      "source_code": null
+    },
+    "84ce29efd2e99c4f171d2eb660549384f5ef5c4ab07beaa6cda125d8adeb4d61": {
+      "translated": "Notification: Your account has been closed. Update the information immediately:",
+      "provider": "mymemory",
+      "source_code": null
+    },
+    "7853dda0ff2249f078700e26946ae66ca1d545c8e80826b3bf1a2b5024596f29": {
+      "translated": "You have won a prize of Rs. 25 lakh! Please send your bank details:",
+      "provider": "mymemory",
+      "source_code": null
+    },
+    "10145863363a668bd71782d2e8193f41ee9cb667fe79f44b426f038517d08e07": {
+      "translated": "Your Aadhaar update request has been accepted. Check status:",
+      "provider": "mymemory",
+      "source_code": null
+    },
+    "6dc70bb8be17d7aaa9b320be347d39b894a2078c2a73ee96da6a0a96108171b0": {
+      "translated": "Your SBI account has been disabled. Click here to verify KYC immediately",
+      "provider": "mymemory",
+      "source_code": null
+    },
+    "20e25a9ce5d9faa252b30d545a303086566bf236e0a7751ca69e6d4fefef5cc6": {
+      "translated": "Your SBI account has been blocked. Verify KYC immediately.",
+      "provider": "mymemory",
+      "source_code": null
+    },
+    "3e72bce73da330368891f7ef2c2673a2e74740c1b5029b54c0f1f3de61d90cd5": {
+      "translated": "Your bank account will be closed. Verify KYC now",
+      "provider": "mymemory",
+      "source_code": null
+    },
+    "7718836dd8e64f0f0865b5a0c5e346d0de49d83e6304fac880870d7aaff3392e": {
+      "translated": "Your bank account will be closed. Complete KYC now",
+      "provider": "mymemory",
+      "source_code": null
+    },
+    "09b0714badc7f265d63d8f25ebdec411139b5fa698307055a7cedacbd8f4f4fb": {
+      "translated": "Your bank account will be frozen. Complete KYC immediately.",
+      "provider": "mymemory",
+      "source_code": null
     }
   }
 }
