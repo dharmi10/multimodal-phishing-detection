@@ -30,6 +30,7 @@ from pathlib import Path
 import streamlit as st
 
 sys.path.append(str(Path(__file__).resolve().parent))
+from src.pipeline import speech
 from src.pipeline.message import Message
 from src.pipeline.pipeline import analyze_message, analyze_sms, image_urls
 
@@ -209,6 +210,115 @@ def render_explanation(fusion: dict):
     )
 
 
+
+def render_plain(plain: dict):
+    """
+    The verdict in plain words, with the audio button, above the breakdown.
+
+    Every sentence comes from src/pipeline/advice.py, the same source the web
+    frontend and the spoken audio read from. Nothing is reworded here: a second
+    wording would be the one the audio does not match.
+    """
+    if not plain or not plain.get("headline"):
+        return
+
+    st.subheader("In plain words")
+
+    banner = {"scam": st.error, "safe": st.success}.get(plain["tone"], st.warning)
+    banner(plain["headline"])
+
+    if plain.get("why"):
+        st.markdown("**Why**")
+        for reason in plain["why"]:
+            st.markdown(f"- {reason}")
+
+    if plain.get("red_flags"):
+        with st.expander(
+                f"What this message is asking for ({len(plain['red_flags'])})"):
+            for flag in plain["red_flags"]:
+                quoted = ", ".join(f'"{q}"' for q in flag["quotes"])
+                st.markdown(f"**{flag['label']}** — it says {quoted}")
+                st.caption(flag["why"])
+            st.caption(
+                "These are things the message says, not proof on their own — a "
+                "real bank writes some of them too.")
+
+    if plain.get("cross_verify"):
+        st.warning(plain["cross_verify"])
+
+    if plain.get("what_to_do"):
+        st.markdown("**What to do**")
+        for i, action in enumerate(plain["what_to_do"], 1):
+            st.markdown(f"{i}. {action}")
+
+    if plain.get("confidence"):
+        st.caption(plain["confidence"])
+
+    render_listen(plain.get("narration"))
+
+
+def render_listen(narration: str):
+    """
+    The explanation read aloud, in a chosen language.
+
+    Synthesised only when the button is pressed. It is a translation plus a TTS
+    call to free endpoints, and most readers will not want it - so nothing is
+    spent until someone asks for it.
+    """
+    if not narration:
+        return
+
+    languages = speech.supported_languages()
+    labels = {
+        language["code"]: (
+            language["name"] if language["native"] == language["name"]
+            else f"{language['native']} - {language['name']}"
+        )
+        for language in languages
+    }
+
+    st.markdown("**Listen**")
+    chosen = st.selectbox(
+        "Hear this explanation read out, in your language:",
+        list(labels),
+        format_func=lambda code: labels[code],
+        key="speak_language",
+    )
+
+    if not st.button("Listen to this explanation", key="speak_button"):
+        return
+
+    with st.spinner("Translating and reading it out…"):
+        spoken = speech.speak(narration, chosen)
+
+    if not spoken["ok"]:
+        st.warning(
+            "The explanation could not be translated into that language just now. "
+            "The free translation endpoints rate-limit; try again in a moment.")
+        return
+
+    if spoken["spoken"]:
+        st.audio(spoken["audio"], format="audio/mp3")
+        if spoken["voice_is_approximate"]:
+            st.caption(
+                f"Read by the {spoken['voice'].upper()} voice, which reads this "
+                "script but not this language exactly, so the pronunciation is "
+                "approximate.")
+    elif spoken["reason"] == speech.REASON_NO_VOICE:
+        st.info(
+            "There is no recorded voice for this language yet, so there is nothing "
+            "to play. The translation below is the same explanation.")
+    else:
+        st.warning(
+            "The text was translated but the voice service did not answer. The "
+            "translation below is the full explanation.")
+
+    if spoken["translated"] and spoken["text"]:
+        st.markdown(f"**{spoken['language_name']}**")
+        st.write(spoken["text"])
+        st.caption("Translated automatically, so the wording may be rough.")
+
+
 try:
     warm_up()
 except FileNotFoundError as exc:
@@ -247,13 +357,24 @@ if submitted:
         st.stop()
 
     with st.spinner("Running all layers (layer 2 fetches each link, this can take a few seconds)…"):
-        result = analyze_message(Message(
+        # Kept in session state rather than in a local, because Streamlit reruns
+        # this whole script on every widget interaction and a form's `submitted`
+        # is False on that rerun. Without this, pressing the Listen button - or
+        # changing the language beside it - would clear the result off the page
+        # and answer the press with a blank screen.
+        st.session_state["result"] = analyze_message(Message(
             sender=sender_id.strip() or None,
             text=message,
             images=images,
             channel="mms" if images else "sms",  # recorded only; no layer reads it
         ))
 
+# Rendered from session state, so the result survives every rerun the audio
+# controls cause. Re-analysing on each one is not an option: layer 2 fetches
+# each link live, and pressing play is not a reason to request someone's
+# phishing link again.
+result = st.session_state.get("result")
+if result:
     inp, l1, l2, l3, l4, fz = (
         result["input"], result["layer1_sms"], result["layer2_url"],
         result["layer3_sender"], result["layer4_image"], result["fusion"],
@@ -289,6 +410,12 @@ if submitted:
             "Fewer than three layers had anything to say, so this verdict rests on less "
             "evidence than usual. A missing layer is treated as *no information*, not as *safe*."
         )
+
+    # --- The answer first, then the evidence ---
+    # The breakdown below is unchanged and is still the honest account of how
+    # the number was reached. This is what the number MEANS, for a reader who
+    # came here to find out what to do rather than to audit a model.
+    render_plain(result.get("plain"))
 
     # --- Why: the structured account, not a flat list of one-liners ---
     render_explanation(fz)
