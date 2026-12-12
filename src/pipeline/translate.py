@@ -348,8 +348,19 @@ def strip_urls(text: str) -> str:
     return " ".join(URL_PATTERN.sub(" ", text).split())
 
 
-def _cache_key(text: str) -> str:
-    return hashlib.sha256(f"{CACHE_VERSION}:{text}".encode("utf-8")).hexdigest()
+def _cache_key(text: str, target: str = "en") -> str:
+    """
+    The cache key for one translation.
+
+    English keeps the original one-part key, unchanged and deliberately so: the
+    on-disk cache was built with it and every entry in it would be orphaned by a
+    new scheme, costing a live translation on every message that is currently
+    served from disk. Any other target is keyed with the target in it, because
+    the same Hindi sentence translated to English and to Tamil are two different
+    strings and must not collide.
+    """
+    salt = f"{CACHE_VERSION}:{text}" if target == "en" else f"{CACHE_VERSION}:{target}:{text}"
+    return hashlib.sha256(salt.encode("utf-8")).hexdigest()
 
 
 @lru_cache(maxsize=1)
@@ -420,11 +431,11 @@ def _call_with_timeout(func, seconds: float):
     return True, box.get("value")
 
 
-def _google(text: str):
-    """deep-translator's Google scrape. Returns (english, detected_code)."""
+def _google(text: str, target: str = "en"):
+    """deep-translator's Google scrape. Returns (translated, detected_code)."""
     from deep_translator import GoogleTranslator
 
-    return GoogleTranslator(source="auto", target="en").translate(text), None
+    return GoogleTranslator(source="auto", target=target).translate(text), None
 
 
 def _mymemory(text: str, script: str):
@@ -444,9 +455,9 @@ def _mymemory(text: str, script: str):
     return english, None
 
 
-def _gtx(text: str):
+def _gtx(text: str, target: str = "en"):
     """
-    Translate via Google's gtx endpoint. Returns (english, detected_code).
+    Translate via Google's gtx endpoint. Returns (translated, detected_code).
 
     The response is a nested array, not an object:
 
@@ -461,17 +472,17 @@ def _gtx(text: str):
 
     response = requests.get(
         GTX_URL,
-        params={"client": "gtx", "sl": "auto", "tl": "en", "dt": "t", "q": text},
+        params={"client": "gtx", "sl": "auto", "tl": target, "dt": "t", "q": text},
         timeout=timeout_seconds(),
     )
     response.raise_for_status()
     payload = response.json()
 
     segments = payload[0] or []
-    english = "".join(seg[0] for seg in segments if seg and seg[0])
+    translated = "".join(seg[0] for seg in segments if seg and seg[0])
 
     detected = payload[2] if len(payload) > 2 and isinstance(payload[2], str) else None
-    return english, detected
+    return translated, detected
 
 
 def translate_to_english(text: str, script: Optional[str] = None,
@@ -609,3 +620,79 @@ def translate_for_scoring(text: str, use_cache: bool = True) -> Dict:
         "ok": outcome["ok"],
         "reason": outcome["reason"],
     }
+
+def translate_from_english(text: str, target: str, use_cache: bool = True) -> Dict:
+    """
+    Translate English text INTO another language. The reverse of the detection
+    path, and the only caller is speech.py.
+
+    This direction exists for the explanation, never for the message. Nothing
+    translated here is scored by anything: layer 1 reads English and only
+    English, and a verdict is reached and finished before this function is
+    reachable. What it carries is the plain explanation of a verdict, on its way
+    to being spoken in the reader's own language (see src/pipeline/speech.py).
+
+    Returns:
+        ok       : bool - False means no translation was produced
+        text     : str  - the translated text, or "" when ok is False
+        provider : str  - cache / google / gtx, None on failure
+        target   : str  - the language code that was asked for
+        cached   : bool - served from disk, with no network call
+
+    MyMemory is not in the chain here. It needs a locale rather than a language
+    code in BOTH directions ("en-GB" to "ta-IN"), and its table does not hold
+    every language this project supports; Google and gtx take a bare code and
+    cover all of them. Two providers is enough for text that is regenerated on
+    demand and whose failure costs the reader an audio button, not a verdict.
+
+    An explanation is a far better cache candidate than a message: there are
+    only so many ways the pipeline words a verdict, so the same paragraph is
+    asked for again and again across different messages.
+    """
+    stripped = text.strip() if isinstance(text, str) else ""
+    target = (target or "").strip().lower()
+
+    if not stripped or not target:
+        return {"ok": False, "text": "", "provider": None, "target": target,
+                "cached": False}
+
+    # Already in the asked-for language. No call, no cache entry.
+    if target in ("en", "en-gb", "en-us"):
+        return {"ok": True, "text": stripped, "provider": None, "target": "en",
+                "cached": False}
+
+    cache = _load_cache() if use_cache else {}
+    key = _cache_key(stripped, target)
+    if use_cache:
+        entry = cache.get(key)
+        if isinstance(entry, dict) and entry.get("translated"):
+            return {"ok": True, "text": entry["translated"],
+                    "provider": entry.get("provider") or PROVIDER_CACHE,
+                    "target": target, "cached": True}
+
+    seconds = timeout_seconds()
+    attempts = (
+        (PROVIDER_GOOGLE, lambda: _google(stripped, target)),
+        (PROVIDER_GTX, lambda: _gtx(stripped, target)),
+    )
+
+    for provider, call in attempts:
+        ok, payload = _call_with_timeout(call, seconds)
+        if not ok or not payload:
+            continue
+
+        translated = payload[0]
+        if not isinstance(translated, str) or not translated.strip():
+            continue
+
+        translated = translated.strip()
+        if use_cache:
+            cache[key] = {"translated": translated, "provider": provider,
+                          "source_code": "en"}
+            _save_cache(cache)
+            _load_cache.cache_clear()
+        return {"ok": True, "text": translated, "provider": provider,
+                "target": target, "cached": False}
+
+    return {"ok": False, "text": "", "provider": None, "target": target,
+            "cached": False}

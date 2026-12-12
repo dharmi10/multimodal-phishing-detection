@@ -34,6 +34,12 @@ pillow==10.4.0
 pyzbar==0.1.9
 pytesseract==0.3.13
 
+# --- reading the explanation aloud (src/pipeline/speech.py) ---
+# Free and keyless, like the translators: gTTS drives Google's own TTS endpoint.
+# The explanation is translated into the reader's language by the SAME providers
+# translate.py already uses, so a new language costs no new dependency here.
+gTTS==2.5.3
+
 # --- web API ---
 fastapi==0.115.0
 uvicorn==0.30.6
