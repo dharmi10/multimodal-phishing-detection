@@ -23,6 +23,13 @@ A message rarely attacks on just one front: it has wording designed to create ur
 - **Layer 3 — sender reputation.** The sender header is checked against a 23,000+ entry registry and, if unregistered, checked for impersonation of a protected brand (`YES8NK` vs. `YESBNK`) or a structurally impossible shape (a 10-digit number as a sender ID).
 - **Layer 4 — image decoder.** Screenshots and QR codes are decoded; whatever they contain — text, a link, a sender header sitting at the top of the screenshot — is routed back into layers 1–3 rather than scored on its own.
 - **Fusion.** A logistic regression combines the three *scores* (layer 4 contributes no score of its own) into one verdict, and reports the exact arithmetic behind it: which layer moved the decision, by how much, and what the score would have been without it.
+- **Plain explanation.** The verdict is then reworded for the person who got the message: what this is, why, what the message is asking for in its own words, and what to do about it. It decides nothing — it reads the finished result and rewrites it. See [How a verdict is explained](#how-a-verdict-is-explained).
+
+Three things sit on top of that and are the reason the system is usable by the people smishing actually targets:
+
+- **Any language.** A message in any of the 22 scheduled languages of India is translated to English and the English is scored. Nothing is retrained per language — layer 1 is never told which language a message was in — so a language costs a Unicode block and a label, not a dataset. Romanized text (Hinglish and its equivalents) is Latin script and is scored directly.
+- **A cross-verify warning on safe messages.** A message can be judged legitimate and still be rushing you, threatening your account or asking for a payment. The verdict stands, and the reader is told to confirm through the company's own app or a number they already had. No check is perfect, and the cost of confirming is a phone call.
+- **Audio.** The whole plain explanation is translated into the reader's language and read aloud, for someone who cannot read the message or the warning about it. 13 languages have a voice; the rest are shown translated, and several are read by a voice for their script (a Hindi voice reads Maithili) with the approximation stated.
 
 A layer that has nothing to say — no link, an unregistered sender, text that cleans down to nothing — reports that explicitly. "No signal" is never treated as "safe."
 
@@ -54,6 +61,7 @@ flowchart TD
     L3 --> FUSION
 
     FUSION --> VERDICT["Verdict<br/>score · confidence · log-odds breakdown"]
+    VERDICT --> PLAIN["Plain explanation<br/>why · red flags · what to do<br/>translated + spoken on request"]
 
     classDef layer1 fill:#1d3a5f,stroke:#4d8dff,color:#fff
     classDef layer2 fill:#5c3517,stroke:#ff9a4d,color:#fff
@@ -61,6 +69,7 @@ flowchart TD
     classDef layer4 fill:#3a235c,stroke:#b98dff,color:#fff
     classDef fusion fill:#2e1f49,stroke:#8a63d2,color:#fff
     classDef verdict fill:#123a22,stroke:#3ecf7a,color:#fff
+    classDef plain fill:#0e2f3a,stroke:#4dc3ff,color:#fff
 
     class L1 layer1
     class L2 layer2
@@ -68,6 +77,7 @@ flowchart TD
     class L4A,L4B layer4
     class FUSION fusion
     class VERDICT verdict
+    class PLAIN plain
 ```
 
 Layer 4 is drawn separately from layers 1–3 on purpose: it never casts its own vote. It is a **decoder**, and everything it finds is handed to the layer that already knows how to score that kind of evidence — a QR payload is just another URL, OCR text is just another body of text, a header sitting at the top of a screenshot is just another sender ID (read only when nothing stronger — carrier metadata, a header typed in the body — is available).
@@ -126,6 +136,19 @@ The fusion layer is a logistic regression, which means its decision is a plain s
 
 A real explanation also reports what the score *would have been* with each layer removed, which is how "decisive" is defined: removing a decisive layer flips the verdict across the threshold.
 
+That account is complete and it is written for someone auditing the model. Someone who has just been handed a message asking for their KYC details needs a different thing, so `src/pipeline/advice.py` produces a second explanation beside it — and **decides nothing**: it reads the finished result and rewords it, so deleting the file would leave every verdict identical.
+
+| | the technical explanation | the plain explanation |
+|---|---|---|
+| answers | how was this score computed | what is this, and what do I do |
+| wording | `l1_score 0.993 × +2.41 = +1.84 log-odds` | "The way this message is written closely matches known scam messages." |
+| ordering | by how far each layer moved the log-odds | the same ordering, so the two never disagree about what mattered |
+| also carries | the rules checked beside the model | what the message *asks for*, quoted; what to do; a cross-verify warning |
+
+**Red flags** are the second half of it. A scam has to do a handful of things to work — put a clock on it, threaten an account, ask for a secret, ask for money, promise a prize — and those are visible in the words whatever the model scored. They are found by phrase match against the *English* text (the translation, for a message that arrived in another language), reported with the words that matched, and presented as **things the message says, not evidence**: a real bank writes some of them too. That is also exactly why they are not fed into the model.
+
+Their one decision-shaped use is the inverse: when the verdict is **legitimate** and red flags are present, the reader is told to cross-verify. That costs a phone call when the message was genuine and saves the whole loss when it was the one the model got wrong.
+
 ---
 
 ## Try it
@@ -154,6 +177,16 @@ cd web
 npm install
 npm run dev
 ```
+
+Three endpoints:
+
+| | |
+|---|---|
+| `POST /api/analyze` | multipart `text`, `sender`, `images` → the pipeline's own result dict, including `plain` |
+| `GET /api/languages` | the languages the explanation can be shown and spoken in, and which of them have a voice |
+| `POST /api/speak` | `narration` (from `plain.narration`) + `language` → that explanation translated, with the MP3 base64 in `audio` |
+
+`/api/speak` takes the narration back from the client rather than re-deriving it, which keeps it stateless and keeps pressing play from re-running the pipeline — layer 2 fetches every link live, and playing audio is not a reason to request someone's phishing link a second time.
 
 ### Command line
 
@@ -213,6 +246,9 @@ Model selection and the effect of combining layers over scoring on text alone:
 │   │   ├── layer3_sender.py       registry lookup + impersonation rules
 │   │   ├── layer4_image.py        QR decode + OCR, with on-disk caching
 │   │   ├── fusion.py              combines the three scores, builds the explanation
+│   │   ├── translate.py           script detection + translate-to-English ahead of layer 1
+│   │   ├── advice.py              the verdict in plain words, red flags, what to do
+│   │   ├── speech.py              translates that explanation back out and speaks it
 │   │   └── pipeline.py            wires all of the above into analyze_message()
 │   ├── stage2_url/              URL model code (features.py + predict.py)
 │   └── stage4_image/            image decoding code (decode.py + predict.py)
